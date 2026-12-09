@@ -1,0 +1,2214 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#3f63f0" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%233f63f0'/%3E%3Ctext x='32' y='45' font-size='36' text-anchor='middle' fill='white' font-family='sans-serif'%3E%E7%8F%AD%3C/text%3E%3C/svg%3E" />
+<title>班级操行分管理</title>
+<style>
+/* ================= 设计变量 ================= */
+:root{
+  --bg:#f4f6fb; --card:#fff; --ink:#1b2436; --ink2:#606b80; --ink3:#98a2b3;
+  --line:#e8ecf4; --brand:#3f63f0; --brand2:#3355e8; --brand-soft:#eef2ff;
+  --green:#10a05a; --green-soft:#e8f7ef; --amber:#c97a06; --amber-soft:#fdf3e3;
+  --red:#de3f36; --red-soft:#fdecec; --purple:#7c5cff; --purple-soft:#f1edff;
+  --shadow:0 1px 2px rgba(20,30,60,.04), 0 8px 24px rgba(20,30,60,.06);
+  --radius:14px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;}
+body{background:var(--bg);color:var(--ink);font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased;
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;}
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit;}
+input,select,textarea{font-family:inherit;font-size:14px;color:var(--ink);outline:none;}
+a{color:var(--brand);text-decoration:none;}
+.num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum";}
+.hide{display:none !important;}
+
+/* ================= 顶栏 ================= */
+.topbar{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.9);backdrop-filter:saturate(180%) blur(14px);
+  border-bottom:1px solid var(--line);}
+.topbar-in{max-width:1240px;margin:0 auto;padding:10px 24px;display:flex;align-items:center;gap:14px;}
+.logo{width:38px;height:38px;flex:0 0 38px;border-radius:11px;background:linear-gradient(135deg,#4a6cf7,#3355e8);
+  color:#fff;font-weight:700;font-size:18px;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 6px 14px rgba(63,99,240,.28);}
+.brand-text{display:flex;flex-direction:column;min-width:0;}
+.brand-text .t1{font-size:15.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.brand-text .t2{font-size:12px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.term-chip{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;border-radius:7px;
+  background:var(--brand-soft);color:var(--brand);font-size:11.5px;white-space:nowrap;}
+.top-right{margin-left:auto;display:flex;align-items:center;gap:8px;}
+.user{display:flex;align-items:center;gap:7px;padding-left:10px;border-left:1px solid var(--line);}
+.u-avatar{width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#ffb44a,#f08a2c);
+  color:#fff;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;}
+.u-name{font-size:12.5px;font-weight:600;color:var(--ink2);}
+.u-role{font-size:11px;color:var(--brand);background:var(--brand-soft);border-radius:5px;padding:2px 6px;}
+.u-role.admin{color:#8a5a00;background:#fff3e0;}
+.icon-btn{width:32px;height:32px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:var(--ink3);font-size:15px;}
+.icon-btn:hover{background:#f2f4f9;color:var(--ink);}
+
+/* 导航 */
+.nav{position:sticky;top:59px;z-index:29;background:#fff;border-bottom:1px solid var(--line);}
+.nav-in{max-width:1240px;margin:0 auto;padding:0 16px;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;}
+.nav-in::-webkit-scrollbar{display:none;}
+.nav-tab{height:42px;padding:0 13px;font-size:13px;color:var(--ink2);border-bottom:2px solid transparent;white-space:nowrap;transition:.15s;}
+.nav-tab:hover{color:var(--ink);}
+.nav-tab.on{color:var(--brand);font-weight:650;border-bottom-color:var(--brand);}
+
+/* ================= 通用 ================= */
+main{max-width:1240px;margin:0 auto;padding:18px 24px 110px;}
+.page-head{display:flex;align-items:flex-end;gap:12px;margin-bottom:14px;flex-wrap:wrap;}
+.page-head h1{font-size:19px;font-weight:700;margin:0;letter-spacing:-.3px;}
+.page-head p{margin:3px 0 0;font-size:12px;color:var(--ink3);}
+.page-actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 1px 2px rgba(20,30,60,.03);overflow:hidden;}
+.panel-pad{padding:16px 18px;}
+.btn{height:34px;padding:0 13px;border-radius:9px;border:1px solid var(--line);background:#fff;color:var(--ink2);
+  font-size:12.5px;display:inline-flex;align-items:center;gap:6px;transition:.15s;white-space:nowrap;}
+.btn:hover{border-color:#ccd6ea;color:var(--ink);background:#fbfcff;}
+.btn.primary{background:linear-gradient(135deg,#4a6cf7,#3355e8);border-color:transparent;color:#fff;font-weight:600;
+  box-shadow:0 6px 16px rgba(63,99,240,.22);}
+.btn.primary:hover{filter:brightness(1.04);color:#fff;}
+.btn.danger{color:var(--red);border-color:#f6d3d0;background:var(--red-soft);}
+.btn.danger:hover{background:#fbe0de;}
+.btn.sm{height:28px;padding:0 9px;font-size:12px;border-radius:7px;}
+.btn.ghost{border-color:transparent;background:transparent;}
+.btn:disabled{opacity:.5;cursor:not-allowed;}
+.input,.select,.textarea{width:100%;border:1px solid var(--line);border-radius:9px;background:#fff;padding:0 10px;height:36px;}
+.input:focus,.select:focus,.textarea:focus{border-color:#b9c8f0;box-shadow:0 0 0 3px rgba(63,99,240,.08);}
+.textarea{height:auto;min-height:64px;padding:8px 10px;resize:vertical;}
+.field{margin-bottom:14px;}
+.f-label{font-size:12px;color:var(--ink2);font-weight:600;display:flex;align-items:center;gap:6px;margin-bottom:6px;}
+.f-label .hint{font-weight:400;color:var(--ink3);font-size:11px;}
+.f-label .lock{margin-left:auto;font-size:10.5px;color:var(--ink3);font-weight:400;}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+.tag{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:5px;font-size:11px;
+  background:#f2f4f9;color:var(--ink2);white-space:nowrap;}
+.tag.up{background:var(--green-soft);color:var(--green);}
+.tag.down{background:var(--red-soft);color:var(--red);}
+.tag.admin{background:#fff3e0;color:#a8620a;}
+.tag.muted{background:#f5f7fb;color:var(--ink3);}
+.empty{padding:34px 0;text-align:center;color:var(--ink3);font-size:12.5px;}
+.hintbox{background:#f8faff;border:1px dashed #d8e0f2;border-radius:10px;padding:10px 12px;font-size:12px;color:var(--ink2);}
+.err{color:var(--red);font-size:12px;}
+
+/* 表格 */
+.tbl-wrap{overflow-x:auto;}
+table.tbl{width:100%;border-collapse:collapse;min-width:560px;}
+.tbl th{text-align:left;font-size:12px;font-weight:600;color:var(--ink2);background:#fafbfe;
+  padding:10px 14px;border-bottom:1px solid var(--line);white-space:nowrap;}
+.tbl td{padding:9px 14px;border-bottom:1px solid #f2f5fa;font-size:13px;vertical-align:middle;}
+.tbl tr:last-child td{border-bottom:none;}
+.tbl tbody tr.clickable{cursor:pointer;}
+.tbl tbody tr.clickable:hover{background:#fafbff;}
+.cell-actions{display:flex;gap:6px;justify-content:flex-end;}
+
+/* ================= 首页 ================= */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px;}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:12px 16px;display:flex;flex-direction:column;gap:2px;}
+.s-label{font-size:12px;color:var(--ink2);}
+.s-value{font-size:26px;font-weight:650;line-height:1.25;letter-spacing:-.5px;}
+.s-unit{font-size:12px;font-weight:400;color:var(--ink3);margin-left:3px;}
+.s-sub{font-size:11.5px;color:var(--ink3);}
+.s-sub.warn{color:var(--red);}
+.alertbar{display:flex;align-items:center;gap:9px;background:var(--red-soft);border:1px solid #f6d3d0;
+  color:#a52f27;padding:9px 14px;border-radius:11px;margin-bottom:14px;font-size:12.5px;}
+.alertbar .go{margin-left:auto;font-size:12px;color:#a52f27;text-decoration:underline;}
+.toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;}
+.search{display:flex;align-items:center;gap:7px;background:#fff;border:1px solid var(--line);border-radius:10px;
+  height:36px;padding:0 11px;flex:0 0 218px;}
+.search svg{width:14px;height:14px;flex:0 0 14px;opacity:.5;}
+.search input{border:none;background:none;width:100%;font-size:13px;}
+.chips{display:flex;gap:6px;flex-wrap:wrap;}
+.chip{height:32px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:#fff;font-size:12.5px;color:var(--ink2);}
+.chip.on{background:var(--brand);border-color:var(--brand);color:#fff;box-shadow:0 4px 10px rgba(63,99,240,.2);}
+.tool-right{margin-left:auto;display:flex;align-items:center;gap:8px;}
+.sortsel{height:32px;border-radius:9px;border:1px solid var(--line);background:#fff;padding:0 8px;font-size:12.5px;color:var(--ink2);}
+.viewtoggle{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fff;}
+.viewtoggle button{height:32px;padding:0 10px;font-size:12.5px;color:var(--ink2);}
+.viewtoggle button.on{background:var(--brand-soft);color:var(--brand);font-weight:600;}
+
+.wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(212px,1fr));gap:12px;}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 14px 11px;cursor:pointer;
+  position:relative;transition:transform .16s,box-shadow .16s,border-color .16s;}
+.card:hover{transform:translateY(-2px);box-shadow:var(--shadow);border-color:#d8e0ef;}
+.card-top{display:flex;align-items:center;gap:9px;}
+.avatar{width:34px;height:34px;flex:0 0 34px;border-radius:10px;color:#fff;font-size:13.5px;font-weight:600;display:flex;align-items:center;justify-content:center;}
+.who{display:flex;flex-direction:column;min-width:0;flex:1;}
+.who .name{font-size:14px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.who .meta{font-size:11px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.cadre{font-size:10.5px;padding:2px 6px;border-radius:5px;background:#fff3e0;color:#a8620a;border:1px solid #f6e2c4;
+  max-width:70px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:absolute;top:11px;right:11px;}
+.cadre.plain{background:var(--brand-soft);color:var(--brand);border-color:#dce4ff;}
+.score-row{display:flex;align-items:flex-end;gap:5px;margin-top:11px;}
+.score{font-size:29px;font-weight:700;line-height:1;letter-spacing:-1px;}
+.score.pos{color:var(--green);} .score.mid{color:var(--brand);} .score.warn{color:var(--amber);} .score.danger{color:var(--red);}
+.unit{font-size:11.5px;color:var(--ink3);margin-bottom:2px;}
+.trend{margin-left:auto;font-size:11.5px;margin-bottom:1px;}
+.trend.up{color:var(--green);} .trend.down{color:var(--red);}
+.bar{height:4px;border-radius:3px;background:#f0f3f9;margin-top:10px;overflow:hidden;}
+.bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#7d9bf8,#3f63f0);}
+.bar i.warn{background:linear-gradient(90deg,#f7c266,#e09a1f);}
+.bar i.danger{background:linear-gradient(90deg,#f2918b,#de3f36);}
+.card-actions{display:flex;gap:6px;margin-top:9px;}
+.qa{flex:1;height:26px;border-radius:7px;font-size:11.5px;border:1px solid #edf0f7;background:#fbfcff;color:var(--ink3);transition:.14s;}
+.qa.plus:hover{background:var(--green-soft);border-color:#bfe8d3;color:var(--green);font-weight:600;}
+.qa.minus:hover{background:var(--red-soft);border-color:#f6d3d0;color:var(--red);font-weight:600;}
+
+.fab{position:fixed;right:max(24px,calc((100vw - 1240px)/2 + 24px));bottom:26px;z-index:40;
+  height:46px;padding:0 20px;border-radius:23px;background:linear-gradient(135deg,#4a6cf7,#3355e8);color:#fff;
+  font-size:13.5px;font-weight:650;display:inline-flex;align-items:center;gap:7px;
+  box-shadow:0 10px 26px rgba(63,99,240,.34);transition:transform .16s;}
+.fab:hover{transform:translateY(-2px);}
+
+/* ================= 遮罩 / 抽屉 / 弹窗 ================= */
+.overlay{position:fixed;inset:0;z-index:50;background:rgba(16,22,38,.36);backdrop-filter:blur(2px);opacity:0;pointer-events:none;transition:.2s;}
+.overlay.on{opacity:1;pointer-events:auto;}
+.drawer{position:fixed;top:0;right:0;bottom:0;z-index:60;width:440px;max-width:100%;background:#fff;
+  box-shadow:-16px 0 46px rgba(16,22,38,.14);transform:translateX(100%);transition:transform .26s cubic-bezier(.32,.72,.28,1);
+  display:flex;flex-direction:column;}
+.drawer.on{transform:none;}
+.d-head{padding:16px 20px 13px;border-bottom:1px solid var(--line);display:flex;align-items:flex-start;justify-content:space-between;gap:10px;}
+.d-head .h1{font-size:15.5px;font-weight:650;display:block;}
+.d-head .h2{font-size:11.5px;color:var(--ink3);display:block;margin-top:2px;}
+.close{width:28px;height:28px;border-radius:8px;color:var(--ink3);font-size:16px;flex:0 0 28px;}
+.close:hover{background:#f2f4f9;color:var(--ink);}
+.d-body{flex:1;overflow-y:auto;padding:16px 20px 24px;}
+.d-foot{padding:12px 20px 16px;border-top:1px solid var(--line);display:flex;gap:10px;background:#fff;}
+.btn-ghost2{height:42px;padding:0 16px;border-radius:11px;border:1px solid var(--line);background:#fff;color:var(--ink2);font-size:13px;}
+.btn-primary{flex:1;height:42px;border-radius:11px;font-size:13.5px;font-weight:650;color:#fff;
+  background:linear-gradient(135deg,#4a6cf7,#3355e8);box-shadow:0 8px 18px rgba(63,99,240,.24);}
+.btn-primary:disabled{opacity:.45;box-shadow:none;cursor:not-allowed;}
+
+.modal-wrap{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;padding:22px;opacity:0;pointer-events:none;transition:.2s;}
+.modal-wrap.on{opacity:1;pointer-events:auto;}
+.modal-bg{position:absolute;inset:0;background:rgba(16,22,38,.42);backdrop-filter:blur(3px);}
+.modal{position:relative;width:580px;max-width:100%;max-height:88vh;background:#fff;border-radius:16px;
+  box-shadow:0 24px 60px rgba(16,22,38,.24);display:flex;flex-direction:column;overflow:hidden;
+  transform:translateY(10px) scale(.985);transition:transform .22s;}
+.modal-wrap.on .modal{transform:none;}
+.modal.sm{width:440px;}
+.m-head{padding:16px 20px 13px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);flex:0 0 auto;}
+.m-title{font-size:16px;font-weight:700;}
+.m-sub{font-size:11.5px;color:var(--ink3);margin-top:2px;}
+.m-body{padding:16px 20px;overflow-y:auto;flex:1;}
+.m-foot{padding:12px 20px 16px;border-top:1px solid var(--line);display:flex;gap:10px;justify-content:flex-end;background:#fff;}
+.modal-head-title{margin-right:auto;}
+
+/* 学生详情 */
+.m-avatar{width:44px;height:44px;flex:0 0 44px;border-radius:12px;color:#fff;font-size:17px;font-weight:600;display:flex;align-items:center;justify-content:center;}
+.m-who{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0;}
+.m-who .n{font-size:16px;font-weight:700;display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
+.m-who .s{font-size:11.5px;color:var(--ink3);}
+.m-score{text-align:right;display:flex;flex-direction:column;align-items:flex-end;}
+.m-score .v{font-size:30px;font-weight:700;line-height:1.05;letter-spacing:-1px;}
+.m-score .l{font-size:11px;color:var(--ink3);}
+.m-tabs{display:flex;gap:4px;padding:10px 20px 0;flex-wrap:wrap;}
+.m-tabs button{height:30px;padding:0 12px;border-radius:8px;font-size:12.5px;color:var(--ink2);}
+.m-tabs button.on{background:var(--brand-soft);color:var(--brand);font-weight:650;}
+.sumline{display:flex;gap:10px;margin-bottom:12px;}
+.sumcell{flex:1;border:1px solid var(--line);border-radius:10px;padding:8px 11px;display:flex;flex-direction:column;gap:1px;}
+.sumcell .k{font-size:11px;color:var(--ink3);}
+.sumcell .v{font-size:15px;font-weight:650;}
+.v.up{color:var(--green);} .v.down{color:var(--red);}
+.mixrow{display:flex;gap:3px;height:6px;border-radius:4px;overflow:hidden;margin-bottom:14px;background:#f2f5fa;}
+.mixrow i{display:block;height:100%;}
+.tl{display:flex;flex-direction:column;}
+.tl-item{display:flex;gap:11px;padding:10px 0;border-bottom:1px solid #f1f4fa;}
+.tl-item:last-child{border-bottom:none;}
+.tl-dot{width:8px;height:8px;border-radius:50%;flex:0 0 8px;margin-top:6px;background:#d5dced;}
+.tl-dot.up{background:#37c07a;} .tl-dot.down{background:#ee6a61;}
+.tl-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+.tl-top{display:flex;align-items:baseline;gap:8px;}
+.tl-name{font-size:13px;font-weight:600;}
+.tl-delta{font-size:13px;font-weight:700;margin-left:auto;}
+.tl-delta.up{color:var(--green);} .tl-delta.down{color:var(--red);}
+.tl-sub{font-size:11px;color:var(--ink3);display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+.tl-remark{font-size:12px;color:var(--ink2);background:#f8f9fd;border-radius:7px;padding:5px 8px;margin-top:3px;}
+.tl-evi{font-size:11px;color:var(--brand);background:var(--brand-soft);border-radius:5px;padding:1px 6px;}
+.tl-evi.link{cursor:pointer;text-decoration:underline;}
+
+/* 录入抽屉 */
+.stu-picker{display:flex;flex-wrap:wrap;gap:6px;max-height:130px;overflow-y:auto;padding-right:2px;}
+.stu-chip{height:29px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:12px;color:var(--ink2);}
+.stu-chip.on{background:var(--brand);border-color:var(--brand);color:#fff;}
+.stu-chip.all{font-weight:600;}
+.cat-tabs{display:flex;gap:5px;background:#f5f7fc;border-radius:10px;padding:4px;}
+.cat-tabs button{flex:1;height:30px;border-radius:8px;font-size:12.5px;color:var(--ink2);}
+.cat-tabs button.on{background:#fff;color:var(--ink);font-weight:650;box-shadow:0 1px 3px rgba(20,30,60,.1);}
+.seg{display:flex;gap:4px;background:#f5f7fc;border-radius:10px;padding:4px;}
+.seg button{height:30px;padding:0 14px;border-radius:8px;font-size:12.5px;color:var(--ink2);}
+.seg button.on{background:#fff;color:var(--ink);font-weight:650;box-shadow:0 1px 3px rgba(20,30,60,.1);}
+.item-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;max-height:230px;overflow-y:auto;}
+.item{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:7px 10px;border-radius:9px;
+  border:1px solid var(--line);background:#fff;transition:.14s;text-align:left;}
+.item .i-name{font-size:12.5px;color:var(--ink);}
+.item .i-val{font-size:11px;color:var(--ink3);}
+.item.up .i-val{color:var(--green);} .item.down .i-val{color:var(--red);}
+.item:hover{border-color:#ccd6ea;}
+.item.on{border-color:var(--brand);background:var(--brand-soft);}
+.item.on .i-name{color:var(--brand);font-weight:650;}
+.rangebox{margin-top:10px;}
+.rangebox .rrow{display:flex;align-items:center;gap:10px;}
+.rangebox input[type=range]{flex:1;accent-color:var(--brand);}
+.rangebox .rval{font-size:15px;font-weight:700;min-width:52px;text-align:right;}
+.rangebox .lock-tip{font-size:11px;color:var(--ink3);margin-top:4px;}
+.tierbox{margin-top:10px;}
+.upbox{display:flex;align-items:center;gap:10px;border:1px dashed #d6dded;border-radius:10px;padding:10px 12px;background:#fbfcff;}
+.upbox .up-txt{font-size:11.5px;color:var(--ink3);display:flex;flex-direction:column;gap:1px;min-width:0;}
+.upbox .up-txt b{font-size:12.5px;color:var(--ink2);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.upbtn{margin-left:auto;height:30px;padding:0 12px;border-radius:8px;background:#fff;border:1px solid var(--line);font-size:12px;color:var(--ink2);flex:0 0 auto;}
+.thumb{width:40px;height:40px;border-radius:9px;border:1px solid var(--line);display:none;background-size:cover;background-position:center;flex:0 0 40px;}
+.thumb.on{display:block;}
+.doubletip{display:none;align-items:center;gap:8px;font-size:12px;color:#a8620a;background:#fff8ec;
+  border:1px solid #f6e2c4;border-radius:9px;padding:8px 11px;margin-bottom:14px;}
+.doubletip.on{display:flex;}
+.doubletip input{accent-color:#e09a1f;}
+
+/* 分组项目列表 */
+.cat-block{margin-bottom:16px;}
+.cat-title{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:700;margin:0 0 8px;padding-left:2px;}
+.cat-title .dot{width:7px;height:7px;border-radius:50%;background:var(--brand);}
+.cat-title .cnt{font-size:11px;color:var(--ink3);font-weight:400;}
+.item-row{display:grid;grid-template-columns:1fr 92px 74px 84px 92px;gap:10px;align-items:center;
+  padding:10px 14px;border-bottom:1px solid #f2f5fa;font-size:13px;}
+.item-row:last-child{border-bottom:none;}
+.item-row:hover{background:#fafbff;}
+.ir-name .n{font-weight:600;}
+.ir-name .g{font-size:11px;color:var(--ink3);}
+.ir-val{font-weight:700;}
+.ir-val.up{color:var(--green);} .ir-val.down{color:var(--red);}
+.ir-unit{font-size:11px;color:var(--ink3);}
+.ir-owner{font-size:11.5px;color:var(--ink2);}
+.ir-actions{display:flex;gap:6px;justify-content:flex-end;}
+
+/* 登录 */
+.auth-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;
+  background:radial-gradient(1200px 600px at 50% -10%,#e8edff 0%,#f4f6fb 55%);}
+.auth{width:400px;max-width:100%;background:#fff;border-radius:18px;box-shadow:0 24px 60px rgba(20,30,60,.16);
+  border:1px solid var(--line);padding:28px 28px 24px;}
+.auth .logo{width:46px;height:46px;border-radius:13px;font-size:21px;margin:0 auto 12px;}
+.auth h1{font-size:19px;text-align:center;margin:0 0 4px;font-weight:700;}
+.auth p.sub{text-align:center;font-size:12px;color:var(--ink3);margin:0 0 20px;}
+.auth .btn-primary{width:100%;flex:none;margin-top:6px;}
+.auth .demo{margin-top:16px;background:#f8faff;border:1px dashed #d8e0f2;border-radius:10px;padding:10px 12px;font-size:11.5px;color:var(--ink2);line-height:1.9;}
+.auth .demo b{font-weight:600;color:var(--ink);}
+.auth .err{min-height:18px;text-align:center;margin-top:8px;}
+
+/* 提示 */
+.toast{position:fixed;left:50%;bottom:34px;transform:translate(-50%,16px);z-index:90;background:#1b2436;color:#fff;
+  font-size:12.5px;padding:9px 16px;border-radius:10px;box-shadow:0 10px 28px rgba(16,22,38,.3);opacity:0;pointer-events:none;transition:.22s;max-width:88vw;}
+.toast.on{opacity:1;transform:translate(-50%,0);}
+.toast.bad{background:#8f2b25;}
+
+/* ================= 响应式 ================= */
+@media (max-width:520px){
+  .u-name,.u-role{display:none;}
+  .brand-text .t1{font-size:14px;} .brand-text .t2{font-size:11px;}
+  .term-chip{display:none;}
+}
+@media (max-width:860px){
+  .topbar-in{padding:9px 14px;}
+  main{padding:14px 14px 110px;}
+  .stats{grid-template-columns:repeat(2,1fr);}
+  .s-value{font-size:22px;}
+  .search{flex:1 1 100%;}
+  .tool-right{margin-left:0;width:100%;}
+  .wall{grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:9px;}
+  .card{padding:11px 11px 9px;} .score{font-size:24px;}
+  .drawer{width:100%;}
+  .fab{right:14px;bottom:16px;}
+  .modal{max-height:92vh;}
+  .item-row{grid-template-columns:1fr auto auto;row-gap:4px;padding:10px 12px;}
+  .ir-unit,.ir-owner{display:none;}
+  .grid2,.grid3{grid-template-columns:1fr;}
+  .nav{top:57px;}
+  .page-actions{margin-left:0;width:100%;}
+  .item-list{max-height:none;}
+}
+</style>
+</head>
+<body>
+<!-- ================= 登录 / 初始化 ================= -->
+<div id="authView" class="auth-wrap hide"></div>
+
+<!-- ================= 主应用 ================= -->
+<div id="appView" class="hide">
+  <header class="topbar">
+    <div class="topbar-in">
+      <div class="logo">班</div>
+      <div class="brand-text">
+        <span class="t1" id="hdrTitle">班级操行分管理</span>
+        <span class="t2" id="hdrSub">量化考核 · 学期计分</span>
+      </div>
+      <span class="term-chip" id="hdrTerm"></span>
+      <div class="top-right">
+        <div class="user">
+          <span class="u-avatar" id="hdrAvatar">张</span>
+          <span class="u-name" id="hdrName">张老师</span>
+          <span class="u-role" id="hdrRole">主账号</span>
+          <button class="icon-btn" id="logoutBtn" title="退出登录">⏻</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="nav">
+    <div class="nav-in" id="navIn"></div>
+  </nav>
+
+  <main id="view"></main>
+
+  <button class="fab" id="fabEntry"><span style="font-size:17px;line-height:1">＋</span><span>快速录入</span></button>
+</div>
+
+<!-- ================= 遮罩 ================= -->
+<div class="overlay" id="overlay"></div>
+
+<!-- ================= 录入抽屉 ================= -->
+<aside class="drawer" id="drawer" aria-label="快速录入">
+  <div class="d-head">
+    <div>
+      <span class="h1">记一笔加减分</span>
+      <span class="h2">分值按《班级量化考核细则》自动带出</span>
+    </div>
+    <button class="close" data-close="drawer">✕</button>
+  </div>
+  <div class="d-body">
+    <div class="field">
+      <div class="f-label"><span>记录日期</span><span class="hint">默认今天，可补录往日</span></div>
+      <input class="input" type="date" id="recDate" style="width:190px" />
+    </div>
+
+    <div class="field">
+      <div class="f-label"><span>选择学生</span><span class="hint" id="stuHint">未选择</span></div>
+      <div class="stu-picker" id="stuPicker"></div>
+    </div>
+
+    <div class="field">
+      <div class="f-label"><span>考核大类</span></div>
+      <div class="cat-tabs" id="catTabs"></div>
+      <div class="item-list" id="itemList"></div>
+
+      <div class="rangebox hide" id="rangeBox">
+        <div class="rrow">
+          <input type="range" id="rangeInput" min="1" max="5" step="1" value="3" />
+          <span class="rval num" id="rangeVal">+3</span>
+        </div>
+        <div class="lock-tip hide" id="rangeLock">区间取值仅「可修改分值」权限可调整，当前按默认值记录</div>
+      </div>
+
+      <div class="tierbox hide" id="tierBox">
+        <select class="select" id="tierSelect"></select>
+      </div>
+
+      <div class="tierbox hide" id="qtyBox">
+        <div class="f-label" style="margin-top:10px"><span>数量</span><span class="hint" id="qtyUnit">按次累计</span></div>
+        <input class="input" type="number" id="qtyInput" min="1" step="1" value="1" style="width:120px" />
+      </div>
+    </div>
+
+    <div class="doubletip" id="doubleTip">
+      <input type="checkbox" id="doubleChk" checked />
+      <span>所选学生含班干部，按细则「班委会干部违纪二倍扣分」，本次自动 <b>×2</b></span>
+    </div>
+
+    <div class="field">
+      <div class="f-label"><span>事由说明</span><span class="hint">选填</span></div>
+      <textarea class="textarea" id="recRemark" placeholder="例如：早读迟到，经提醒后进入教室"></textarea>
+    </div>
+
+    <div class="field">
+      <div class="f-label"><span>佐证材料</span><span class="hint">选填 · 图片或文字说明</span></div>
+      <div class="upbox">
+        <div class="thumb" id="thumb"></div>
+        <div class="up-txt">
+          <b id="upTitle">上传照片作为佐证</b>
+          <span id="upSub">支持 jpg / png，单张不超过 5 MB</span>
+        </div>
+        <button class="upbtn" id="upBtn">选择图片</button>
+        <input type="file" id="fileInput" accept="image/*" hidden />
+      </div>
+    </div>
+  </div>
+  <div class="d-foot">
+    <button class="btn-ghost2" data-close="drawer">取消</button>
+    <button class="btn-primary" id="submitBtn" disabled>确认记录</button>
+  </div>
+</aside>
+
+<!-- ================= 通用弹窗 ================= -->
+<div class="modal-wrap" id="modalWrap">
+  <div class="modal-bg" data-close="modal"></div>
+  <div class="modal" id="modalBox"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* =====================================================================
+   班级操行分管理系统
+   remote 模式：部署在 Cloudflare Pages，接口 /api/*，数据存 D1
+   local  模式：直接打开 HTML 文件时自动启用，数据存浏览器（演示）
+   ===================================================================== */
+
+const LS_KEY = 'cls_app_v3';
+const LS_SESSION = 'cls_session_v3';
+const ROLE_TEXT = { admin: '主账号', edit: '可修改', entry: '录入', read: '只读' };
+const ROLE_RANK = { read: 1, entry: 2, edit: 3, admin: 4 };
+const NAV_TABS = [
+  { key: 'home', label: '首页', roles: ['read', 'entry', 'edit', 'admin'] },
+  { key: 'roster', label: '学生名册', roles: ['read', 'entry', 'edit', 'admin'] },
+  { key: 'items', label: '考核细则', roles: ['read', 'entry', 'edit', 'admin'] },
+  { key: 'rectify', label: '整改台账', roles: ['entry', 'edit', 'admin'] },
+  { key: 'users', label: '账号权限', roles: ['admin'] },
+  { key: 'terms', label: '学期管理', roles: ['admin'] },
+  { key: 'audit', label: '审计日志', roles: ['admin'] },
+  { key: 'settings', label: '系统设置', roles: ['admin'] }
+];
+
+/* [分类, 子分组, 名称, 方向, 类型, 分值, 下限, 上限, 默认, 单位, 责任岗位, 必佐证, 人数上限, 禁重复, 仅整组] */
+const RAW_ITEMS = [
+  ['纪律','课堂表现','上课认真听讲、配合老师受表扬','add','fixed',1,0,0,0,'','纪律委员',0,0,0,0],
+  ['作业','学习成绩','月考综合成绩前 5 名','add','fixed',5,0,0,0,'','学习委员',0,5,0,0],
+  ['其他','清洁卫生','主动承担非个人劳动任务','add','range',0,1,3,2,'','生活委员',0,0,0,0],
+  ['其他','荣誉奖励','竞赛获奖','add','tier',0,0,0,0,'','宣传委员',1,0,1,0],
+  ['其他','荣誉奖励','校、班黑板报出编','add','fixed',3,0,0,0,'','宣传委员',0,5,1,0],
+  ['其他','荣誉奖励','黑板报编写优秀或获奖','add','range',0,3,10,5,'','宣传委员',0,0,1,0],
+  ['其他','品行表现','好人好事、拾金不昧、受上级表扬','add','range',0,1,5,2,'','班长',0,0,0,0],
+  ['其他','集体贡献','合理化建议被采纳','add','range',0,1,3,1,'','班长',0,0,0,0],
+  ['其他','集体贡献','积极参加班级活动并承担任务','add','range',0,1,5,2,'','宣传委员',0,0,0,0],
+  ['其他','集体荣誉','寝室获流动红旗（全员）','add','fixed',5,0,0,0,'','班长',0,0,0,1],
+  ['其他','集体荣誉','班级获流动红旗（全员）','add','fixed',3,0,0,0,'','班长',0,0,0,1],
+  ['其他','职责考核','班干部职责分（月末评）','add','range',0,0,10,5,'','老师',0,0,0,0],
+  ['纪律','课堂纪律','上课不认真、影响他人，被点名批评','sub','fixed',-2,0,0,0,'','纪律委员',0,0,0,0],
+  ['纪律','课堂纪律','顶撞老师、拒不执行班干部安排','sub','fixed',-5,0,0,0,'','纪律委员',1,0,0,0],
+  ['纪律','重大违纪','带手机进班级、寝室或玩手机','sub','fixed',-10,0,0,0,'','班长',1,0,0,0],
+  ['纪律','仪容仪表','未按规定穿校服','sub','fixed',-3,0,0,0,'','体育委员',0,0,0,0],
+  ['纪律','仪容仪表','校服未穿完整','sub','fixed',-2,0,0,0,'','体育委员',0,0,0,0],
+  ['纪律','仪容仪表','仪容仪表不合学校管理规定','sub','fixed',-3,0,0,0,'','班长',0,0,0,0],
+  ['纪律','仪容仪表','烫发、染发、纹身、美甲','sub','fixed',-10,0,0,0,'','班长',1,0,0,0],
+  ['纪律','重大违纪','打架斗殴、校内吸烟喝酒','sub','fixed',-50,0,0,0,'','班长',1,0,0,0],
+  ['考勤','出勤','迟到、早退','sub','fixed',-2,0,0,0,'次','班长',0,0,0,0],
+  ['考勤','出勤','课间无故迟到、请假上厕所','sub','fixed',-1,0,0,0,'次','班长',0,0,0,0],
+  ['考勤','出勤','旷课','sub','fixed',-10,0,0,0,'节','班长',1,0,0,0],
+  ['考勤','集会出操','升旗、集会、三操无故缺席','sub','fixed',-5,0,0,0,'','体育委员',0,0,0,0],
+  ['考勤','集会出操','升旗、集会、三操迟到','sub','fixed',-2,0,0,0,'','体育委员',0,0,0,0],
+  ['考勤','集会出操','集会违纪、出操不认真','sub','fixed',-2,0,0,0,'','体育委员',0,0,0,0],
+  ['考勤','集会出操','集会违纪情节严重','sub','range',0,-3,-5,-3,'','体育委员',0,0,0,0],
+  ['作业','作业管理','作业未按时交','sub','fixed',-1,0,0,0,'门次','学习委员',0,0,0,0],
+  ['其他','清洁卫生','每日寝室、清洁卫生未按时完成','sub','fixed',-1,0,0,0,'','生活委员',0,0,0,0],
+  ['其他','清洁卫生','清洁卫生任务逃跑','sub','fixed',-5,0,0,0,'','生活委员',0,0,0,0],
+  ['其他','清洁卫生','寝室卫生被扣分（已找到责任人）','sub','range',0,-1,-10,-1,'','生活委员',0,0,0,0],
+  ['其他','清洁卫生','寝室卫生被扣分（找不到责任人）','sub','fixed',-1,0,0,0,'','生活委员',0,0,0,1],
+  ['其他','清洁卫生','“一平方米”包干区有垃圾未及时清除','sub','fixed',-1,0,0,0,'','生活委员',0,0,0,0],
+  ['其他','清洁卫生','大扫除无故缺席','sub','fixed',-5,0,0,0,'','生活委员',0,0,0,0],
+  ['其他','清洁卫生','卫生区、教室被扣分较多（值日生）','sub','fixed',-5,0,0,0,'','生活委员',0,0,0,1],
+  ['其他','清洁卫生','劳动委员检查通过前撤离卫生岗位','sub','fixed',-5,0,0,0,'','生活委员',0,0,0,0],
+  ['其他','清洁卫生','在教室食用违禁食物','sub','fixed',-2,0,0,0,'','生活委员',0,0,0,0],
+  ['其他','清洁卫生','将违禁食物带进教室','sub','fixed',-1,0,0,0,'','生活委员',0,0,0,0],
+  ['其他','清洁卫生','宿舍检查被扣分且找不到责任人（全寝）','sub','fixed',-2,0,0,0,'','纪律委员',0,0,0,1],
+  ['其他','重大违纪','其他有损班级、学校荣誉事件','sub','range',0,-5,-20,-5,'','班长',1,0,0,0]
+];
+const TIER_DEFAULT = [
+  { label: '市级以上 一等奖', value: 15 }, { label: '市级以上 二等奖', value: 10 }, { label: '市级以上 其他', value: 5 },
+  { label: '县级 一等奖', value: 10 }, { label: '县级 二等奖', value: 5 }, { label: '县级 其他', value: 3 },
+  { label: '校级 一等奖', value: 5 }, { label: '校级 二等奖', value: 3 }, { label: '校级 三等奖', value: 2 }, { label: '校级 其他', value: 1 }
+];
+const NAMES = ['李思远','王雨桐','陈嘉禾','赵梓涵','孙浩然','周雨欣','吴子墨','郑欣然',
+  '冯亦辰','何佳怡','许书言','高子豪','林清悦','徐一诺','马若曦','罗天佑',
+  '谢知遥','唐雨泽','韩佳琪','曹睿哲','邓雅文','曾子艺','彭泽宇','蒋思彤',
+  '于博文','沈梦琪','苏子谦','卢欣怡','蔡明轩','贾晓彤','丁一鸣','魏语晴'];
+const CADRES = { '李思远':'班长','王雨桐':'学习委员','孙浩然':'纪律委员','何佳怡':'生活委员','罗天佑':'体育委员',
+  '邓雅文':'宣传委员','陈嘉禾':'课代表','周雨欣':'课代表','郑欣然':'寝室长','马若曦':'寝室长','徐一诺':'小组长','曹睿哲':'小组长' };
+const DEMO_USERS = [
+  { username: 'admin', display_name: '张老师', role: 'admin', can_edit_score: 1 },
+  { username: 'teacher', display_name: '李老师', role: 'edit', can_edit_score: 1 },
+  { username: 'recorder', display_name: '王纪律', role: 'entry', can_edit_score: 0 },
+  { username: 'parent', display_name: '家长代表', role: 'read', can_edit_score: 0 }
+];
+
+/* ===================== 工具 ===================== */
+const $ = (sel, root) => (root || document).querySelector(sel);
+const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+const pad2 = n => String(n).padStart(2, '0');
+function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function sign(n){ return (n > 0 ? '+' : '') + n; }
+function todayStr(){ const d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth()+1) + '-' + pad2(d.getDate()); }
+function minusDays(n){ const d = new Date(); d.setDate(d.getDate() - n); return d.getFullYear() + '-' + pad2(d.getMonth()+1) + '-' + pad2(d.getDate()); }
+function nowISO(){ return new Date().toISOString(); }
+function mulberry32(a){ return function(){ a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function hashStr(s){ let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
+function avatarStyle(name){
+  const g = ['linear-gradient(135deg,#5b8def,#3b62e0)','linear-gradient(135deg,#f0a35e,#e8792c)',
+    'linear-gradient(135deg,#54c08a,#2a9d6a)','linear-gradient(135deg,#9b8cf5,#6f5ce0)',
+    'linear-gradient(135deg,#59c3d1,#2c96b6)','linear-gradient(135deg,#ec7c92,#cf5268)'];
+  return g[hashStr(name || '') % g.length];
+}
+function scoreClass(s){ return s >= 100 ? 'pos' : s >= 90 ? 'mid' : s >= 80 ? 'warn' : 'danger'; }
+function scoreColor(s){ return s >= 100 ? 'var(--green)' : s >= 90 ? 'var(--brand)' : s >= 80 ? 'var(--amber)' : 'var(--red)'; }
+function toast(msg, bad){ const el = $('#toast'); el.textContent = msg; el.className = 'toast on' + (bad ? ' bad' : ''); clearTimeout(toast._t); toast._t = setTimeout(() => { el.className = 'toast'; }, 2600); }
+function csvCell(v){ const s = String(v == null ? '' : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; }
+function download(name, text){
+  const blob = new Blob(['\ufeff' + text], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+const S = {
+  mode: 'local', initialized: true,
+  me: null, settings: {}, terms: [], term: null, categories: [], items: [],
+  scores: [], students: [], hasBucket: false, initial: 100,
+  filter: 'all', sort: 'score-desc', view: 'cards', q: '',
+  route: 'home', detail: { id: null, termId: null },
+  entry: { students: [], cat: '考勤', item: null, value: null, tier: null, qty: 1, file: null, mediaKey: '' }
+};
+/* ===================== 演示模式本地引擎 ===================== */
+const Local = {
+  db: null,
+  init(){
+    const raw = localStorage.getItem(LS_KEY);
+    if (raw){ try { const d = JSON.parse(raw); if (d && d.users && d.users.length){ this.db = d; return; } } catch(e){} }
+    this.db = this.seed(); this.save();
+  },
+  save(){ try { localStorage.setItem(LS_KEY, JSON.stringify(this.db)); } catch(e){ toast('本地存储空间不足，请减少图片佐证', true); } },
+  next(t){ this.db.seq[t] = (this.db.seq[t] || 0) + 1; return this.db.seq[t]; },
+  seed(){
+    const rnd = mulberry32(20261209);
+    const ts = nowISO();
+    const db = { seq: { users: 0, students: 0, terms: 0, records: 0, rect: 0, audit: 0, items: 0 },
+      users: [], students: [], categories: [], items: [], terms: [], records: [], rectifications: [], audit_logs: [],
+      settings: { class_name: '高二（3）班', initial_score: '100', warn_score: '80', danger_score: '60', cadre_limit: '10' } };
+
+    DEMO_USERS.forEach(u => db.users.push({ id: ++db.seq.users, username: u.username, display_name: u.display_name,
+      role: u.role, can_edit_score: u.can_edit_score, status: 'active', pwd: '123456', created_at: ts }));
+
+    [['attendance','考勤'],['homework','作业'],['discipline','纪律'],['other','其他']].forEach((c, i) =>
+      db.categories.push({ id: i + 1, code: c[0], name: c[1], sort_no: i + 1 }));
+
+    RAW_ITEMS.forEach((it, i) => {
+      db.items.push({
+        id: ++db.seq.items, category_id: db.categories.find(c => c.name === it[0]).id, name: it[2], group_name: it[1],
+        direction: it[3], value_type: it[4], score: it[5],
+        min_score: it[4] === 'range' ? it[6] : null, max_score: it[4] === 'range' ? it[7] : null,
+        default_score: it[4] === 'range' ? it[8] : null,
+        tiers: it[4] === 'tier' ? JSON.stringify(TIER_DEFAULT) : null,
+        unit: it[9], owner: it[10], evidence_required: it[11], max_students: it[12] || null,
+        dedupe: it[13], group_only: it[14], sort_no: i + 1, active: 1, created_at: ts
+      });
+    });
+
+    const year = new Date().getFullYear();
+    db.terms.push({ id: ++db.seq.terms, academic_year: `${year}-${year+1}`, term_index: 1,
+      name: `${year}-${year+1}学年 上学期`, start_date: `${year}-09-01`, end_date: `${year+1}-01-20`, is_current: 1, created_at: ts });
+
+    NAMES.forEach((name, i) => {
+      db.students.push({ id: ++db.seq.students, no: '2026' + String(i + 1).padStart(4,'0'), name,
+        gender: (i % 3 === 1 || i % 7 === 0) ? '女' : '男', birth: '2009-' + pad2(1 + Math.floor(rnd()*12)),
+        enroll_date: '2026-09-01', status: '在读', cadre: CADRES[name] || '', note: '', sort_no: i + 1,
+        created_at: ts, updated_at: ts });
+    });
+
+    const SEED_IDS = [1,2,2,28,28,13,16,29,33,37,3,7,15,31,14,37,1,6];
+    const REMARK = { 1:'主动回答提问，受老师表扬', 2:'月考进入年级前五', 28:'语文作业未交', 13:'上课讲话，影响他人',
+      16:'未按要求穿校服', 29:'值日未按时完成', 33:'包干区有纸屑', 37:'教室食用零食', 3:'主动整理讲台',
+      7:'拾到饭卡上交', 15:'课间使用手机', 31:'寝室卫生未达标', 14:'顶撞班干部', 6:'黑板报获校级表扬' };
+    db.students.forEach(st => {
+      let n = Math.floor(rnd() * 5);
+      if (rnd() > 0.78) n += 2;
+      for (let k = 0; k < n; k++){
+        const item = db.items[SEED_IDS[Math.floor(rnd() * SEED_IDS.length)] - 1];
+        let delta = item.value_type === 'fixed' ? item.score : (item.default_score ?? item.min_score);
+        if (st.cadre && delta < 0) delta *= 2;
+        db.records.push({ id: ++db.seq.records, event_id: 'seed' + db.seq.records, student_id: st.id, term_id: 1,
+          item_id: item.id, item_name: item.name, item_cat: db.categories.find(c => c.id === item.category_id).name,
+          delta, quantity: 1, occur_date: minusDays(Math.floor(rnd()*26)), remark: REMARK[item.id] || '',
+          evidence_text: '', media_key: '', recorder_id: 1, recorder_name: '张老师', created_at: ts, voided: 0 });
+      }
+    });
+    return db;
+  },
+  me(){ const id = Number(localStorage.getItem(LS_SESSION)); return this.db.users.find(u => u.id === id && u.status === 'active') || null; },
+  scoreRows(termId){
+    const initial = Number(this.db.settings.initial_score) || 100;
+    const today = todayStr();
+    return this.db.students.filter(s => s.status === '在读').map(s => {
+      const recs = this.db.records.filter(r => r.student_id === s.id && r.term_id === termId && !r.voided);
+      return { ...s, sum_delta: recs.reduce((a, r) => a + r.delta, 0), rec_count: recs.length,
+        score: initial + recs.reduce((a, r) => a + r.delta, 0),
+        todayDelta: recs.filter(r => r.occur_date === today).reduce((a, r) => a + r.delta, 0) };
+    }).sort((a, b) => (a.sort_no - b.sort_no) || a.no.localeCompare(b.no));
+  },
+  audit(action, detail){ const u = this.me(); this.db.audit_logs.push({ id: ++this.db.seq.audit,
+    user_name: u ? u.display_name : '', action, detail, created_at: nowISO() }); },
+  handle(method, path, body){
+    const [p, qs] = path.split('?');
+    const q = new URLSearchParams(qs || '');
+    const d = this.db;
+    const termId = Number(q.get('term')) || (d.terms.find(t => t.is_current) || {}).id;
+    let m;
+
+    if (p === '/health') return { initialized: true, db: 'local' };
+    if (p === '/login'){
+      const u = d.users.find(x => x.username === body.username && x.status === 'active');
+      if (!u || u.pwd !== body.password) throw new Error('账号或密码错误（演示密码 123456）');
+      localStorage.setItem(LS_SESSION, u.id);
+      return { username: u.username, displayName: u.display_name, role: u.role, canEditScore: !!u.can_edit_score };
+    }
+    if (p === '/logout'){ localStorage.removeItem(LS_SESSION); return {}; }
+    if (p === '/me'){
+      const u = this.me(); if (!u) throw new Error('未登录');
+      return { id: u.id, username: u.username, displayName: u.display_name, role: u.role, canEditScore: !!u.can_edit_score };
+    }
+    if (p === '/bootstrap'){
+      const cur = d.terms.find(t => t.is_current) || d.terms[0];
+      return { me: { id: this.me().id, username: this.me().username, displayName: this.me().display_name,
+          role: this.me().role, canEditScore: !!this.me().can_edit_score },
+        terms: d.terms, currentTerm: cur, categories: d.categories, items: d.items,
+        settings: d.settings, hasBucket: true };
+    }
+    if (p === '/scores') return { initial: Number(d.settings.initial_score) || 100, students: this.scoreRows(termId) };
+
+    if (p === '/students'){
+      if (method === 'GET') return { students: d.students };
+      if (method === 'POST'){
+        if (!body.no || !body.name) throw new Error('学号与姓名必填');
+        if (d.students.some(s => s.no === body.no)) throw new Error('学号已存在');
+        const st = { id: ++d.seq.students, no: body.no, name: body.name, gender: body.gender || '', birth: body.birth || '',
+          enroll_date: body.enrollDate || '', status: body.status || '在读', cadre: body.cadre || '', note: body.note || '',
+          sort_no: d.students.length + 1, created_at: nowISO(), updated_at: nowISO() };
+        d.students.push(st); this.audit('student_create', body.name); this.save();
+        return { id: st.id };
+      }
+    }
+    if ((m = p.match(/^\/students\/(\d+)$/))){
+      const id = Number(m[1]); const st = d.students.find(s => s.id === id);
+      if (!st) throw new Error('学生不存在');
+      if (method === 'PATCH'){
+        if (body.no && body.no !== st.no && d.students.some(s => s.no === body.no)) throw new Error('学号已存在');
+        Object.assign(st, { no: body.no ?? st.no, name: body.name ?? st.name, gender: body.gender ?? st.gender,
+          birth: body.birth ?? st.birth, enroll_date: body.enrollDate ?? st.enroll_date, status: body.status ?? st.status,
+          cadre: body.cadre ?? st.cadre, note: body.note ?? st.note, updated_at: nowISO() });
+        this.audit('student_update', st.name); this.save(); return { id };
+      }
+      if (method === 'DELETE'){
+        const cnt = d.records.filter(r => r.student_id === id && !r.voided).length;
+        if (cnt) throw new Error('该生已有 ' + cnt + ' 条记录，请先作废或改为「转出」');
+        d.students = d.students.filter(s => s.id !== id); this.audit('student_delete', st.name); this.save();
+        return {};
+      }
+    }
+    if (p === '/students/import'){
+      let imported = 0, skipped = 0;
+      (body.rows || []).forEach(r => {
+        if (!r.no || !r.name || d.students.some(s => s.no === r.no)) { skipped++; return; }
+        d.students.push({ id: ++d.seq.students, no: r.no, name: r.name, gender: r.gender || '', birth: r.birth || '',
+          enroll_date: r.enrollDate || '', status: '在读', cadre: r.cadre || '', note: '',
+          sort_no: d.students.length + 1, created_at: nowISO(), updated_at: nowISO() });
+        imported++;
+      });
+      this.audit('student_import', '导入 ' + imported + ' 条'); this.save();
+      return { imported, skipped };
+    }
+    if (p === '/students/export'){
+      return { csv: ['学号,姓名,性别,出生年月,入学日期,状态,身份,备注'].concat(
+        d.students.map(s => [s.no,s.name,s.gender,s.birth,s.enroll_date,s.status,s.cadre,s.note].map(csvCell).join(','))
+      ).join('\n') };
+    }
+
+    if (p === '/items'){
+      if (method === 'GET') return { items: d.items };
+      if (method === 'POST'){
+        const it = { id: ++d.seq.items, category_id: Number(body.categoryId), name: body.name, group_name: body.groupName || '',
+          direction: body.direction || ((Number(body.score) || 0) < 0 ? 'sub' : 'add'), value_type: body.valueType || 'fixed',
+          score: Number(body.score) || 0, min_score: body.minScore ?? null, max_score: body.maxScore ?? null,
+          default_score: body.defaultScore ?? null, tiers: body.tiers ? JSON.stringify(body.tiers) : null,
+          unit: body.unit || '', owner: body.owner || '', evidence_required: body.evidenceRequired ? 1 : 0,
+          max_students: body.maxStudents ?? null, dedupe: body.dedupe ? 1 : 0, group_only: body.groupOnly ? 1 : 0,
+          sort_no: d.items.length + 1, active: 1, created_at: nowISO() };
+        d.items.push(it); this.audit('item_create', it.name); this.save(); return { id: it.id };
+      }
+    }
+    if ((m = p.match(/^\/items\/(\d+)\/stats$/))){
+      const item = d.items.find(i => i.id === Number(m[1]));
+      const rows = {};
+      d.records.filter(r => r.item_id === item.id && r.term_id === termId && !r.voided).forEach(r => {
+        const st = d.students.find(s => s.id === r.student_id); if (!st) return;
+        rows[st.id] = rows[st.id] || { id: st.id, no: st.no, name: st.name, cnt: 0, total: 0, last: '' };
+        rows[st.id].cnt++; rows[st.id].total += r.delta;
+        if (r.occur_date > rows[st.id].last) rows[st.id].last = r.occur_date;
+      });
+      return { item, rows: Object.values(rows).sort((a, b) => b.cnt - a.cnt) };
+    }
+    if ((m = p.match(/^\/items\/(\d+)$/)) && method === 'PATCH'){
+      const it = d.items.find(i => i.id === Number(m[1]));
+      if (!it) throw new Error('项目不存在');
+      const scoreKeys = ['score','minScore','maxScore','defaultScore','tiers','valueType'];
+      if (scoreKeys.some(k => body[k] !== undefined) && !(S.me && (S.me.canEditScore || S.me.role === 'admin'))) {
+        throw new Error('分值修改需要「可修改分值」权限');
+      }
+      Object.assign(it, {
+        name: body.name ?? it.name, group_name: body.groupName ?? it.group_name, direction: body.direction ?? it.direction,
+        value_type: body.valueType ?? it.value_type, score: body.score ?? it.score,
+        min_score: body.minScore ?? it.min_score, max_score: body.maxScore ?? it.max_score,
+        default_score: body.defaultScore ?? it.default_score,
+        tiers: body.tiers !== undefined ? (body.tiers ? JSON.stringify(body.tiers) : null) : it.tiers,
+        unit: body.unit ?? it.unit, owner: body.owner ?? it.owner,
+        evidence_required: body.evidenceRequired !== undefined ? (body.evidenceRequired ? 1 : 0) : it.evidence_required,
+        max_students: body.maxStudents !== undefined ? body.maxStudents : it.max_students,
+        dedupe: body.dedupe !== undefined ? (body.dedupe ? 1 : 0) : it.dedupe,
+        group_only: body.groupOnly !== undefined ? (body.groupOnly ? 1 : 0) : it.group_only,
+        active: body.active !== undefined ? (body.active ? 1 : 0) : it.active
+      });
+      this.audit('item_update', it.name + '（' + it.score + '）'); this.save();
+      return {};
+    }
+
+    if (p === '/records'){
+      if (method === 'GET'){
+        let rows = d.records.filter(r => r.term_id === termId && !r.voided);
+        if (q.get('student')) rows = rows.filter(r => r.student_id === Number(q.get('student')));
+        if (q.get('item')) rows = rows.filter(r => r.item_id === Number(q.get('item')));
+        return { records: rows.slice().sort((a, b) => (b.occur_date > a.occur_date ? 1 : -1) || b.id - a.id) };
+      }
+      if (method === 'POST'){
+        const list = body.records || [];
+        if (!list.length) throw new Error('没有待提交的记录');
+        const term = d.terms.find(t => t.id === Number(body.termId));
+        if (!term) throw new Error('学期不存在');
+        list.forEach(r => {
+          const st = d.students.find(s => s.id === Number(r.studentId));
+          const it = d.items.find(i => i.id === Number(r.itemId));
+          if (!st || !it) return;
+          let delta = it.value_type === 'fixed' ? it.score
+            : it.value_type === 'tier' ? ((JSON.parse(it.tiers || '[]').find(t => t.value === Number(r.tierValue)) || { value: it.score }).value)
+            : (r.value != null && S.me.canEditScore ? Number(r.value) : (it.default_score ?? it.min_score));
+          if (body.applyCadreMultiplier && delta < 0 && st.cadre) delta *= 2;
+          const qty = Math.max(1, Number(r.quantity) || 1);
+          d.records.push({ id: ++d.seq.records, event_id: body.eventId || ('ev' + Date.now()), student_id: st.id,
+            term_id: term.id, item_id: it.id, item_name: it.name, item_cat: d.categories.find(c => c.id === it.category_id).name,
+            delta: delta * qty, quantity: qty, occur_date: r.occurDate || todayStr(),
+            remark: r.remark || '', evidence_text: r.evidenceText || '', media_key: r.mediaKey || '',
+            recorder_id: S.me.id, recorder_name: S.me.displayName, created_at: nowISO(), voided: 0 });
+          if (delta <= -10){
+            d.rectifications.push({ id: ++d.seq.rect, student_id: st.id, record_id: null, type: 'copy', status: 'pending',
+              title: '单次扣 ' + Math.abs(delta) + ' 分 → 罚抄班规 1 次并通过 90 分笔试（' + it.name + '）', created_at: nowISO() });
+          }
+        });
+        this.audit('record_create', '新增 ' + list.length + ' 条'); this.save();
+        return { count: list.length };
+      }
+    }
+    if ((m = p.match(/^\/records\/(\d+)\/void$/))){
+      const r = d.records.find(x => x.id === Number(m[1]));
+      if (!r) throw new Error('记录不存在');
+      r.voided = 1; r.voided_reason = body.reason || '作废';
+      this.audit('record_void', r.item_name + ' ' + r.delta); this.save(); return {};
+    }
+
+    if (p === '/terms'){
+      if (method === 'GET') return { terms: d.terms.map(t => ({ ...t, isCurrent: !!t.is_current })) };
+      if (method === 'POST'){
+        if (d.terms.some(t => t.academic_year === body.academicYear && t.term_index === Number(body.termIndex))) throw new Error('该学期已存在');
+        const y0 = Number(String(body.academicYear).slice(0, 4)) || new Date().getFullYear();
+        const idx = Number(body.termIndex);
+        const t = { id: ++d.seq.terms, academic_year: body.academicYear, term_index: idx,
+          name: body.academicYear + '学年 ' + (idx === 1 ? '上学期' : '下学期'),
+          start_date: body.startDate || (idx === 1 ? `${y0}-09-01` : `${y0 + 1}-02-01`),
+          end_date: body.endDate || (idx === 1 ? `${y0 + 1}-01-20` : `${y0 + 1}-07-10`),
+          is_current: 0, created_at: nowISO() };
+        d.terms.push(t); this.audit('term_create', t.name); this.save(); return { id: t.id };
+      }
+    }
+    if ((m = p.match(/^\/terms\/(\d+)\/activate$/))){
+      const id = Number(m[1]);
+      d.terms.forEach(t => { t.is_current = t.id === id ? 1 : 0; });
+      this.audit('term_activate', String(id)); this.save(); return {};
+    }
+
+    if (p === '/users'){
+      if (method === 'GET') return { users: d.users.map(u => ({ ...u, canEditScore: !!u.can_edit_score })) };
+      if (method === 'POST'){
+        if (d.users.some(u => u.username === body.username)) throw new Error('账号已存在');
+        if (!body.password || body.password.length < 6) throw new Error('密码至少 6 位');
+        const u = { id: ++d.seq.users, username: body.username, display_name: body.displayName || body.username,
+          role: body.role || 'read', can_edit_score: body.canEditScore ? 1 : 0, status: 'active',
+          pwd: body.password, created_at: nowISO() };
+        d.users.push(u); this.audit('user_create', u.username); this.save(); return { id: u.id };
+      }
+    }
+    if ((m = p.match(/^\/users\/(\d+)$/)) && method === 'PATCH'){
+      const u = d.users.find(x => x.id === Number(m[1]));
+      if (!u) throw new Error('账号不存在');
+      if (u.role === 'admin' && body.role && body.role !== 'admin') throw new Error('主账号不能被降级');
+      if (body.password && body.password.length < 6) throw new Error('密码至少 6 位');
+      Object.assign(u, { display_name: body.displayName ?? u.display_name, role: body.role ?? u.role,
+        can_edit_score: body.canEditScore !== undefined ? (body.canEditScore ? 1 : 0) : u.can_edit_score,
+        status: body.status ?? u.status });
+      if (body.password) u.pwd = body.password;
+      this.audit('user_update', u.username); this.save(); return {};
+    }
+
+    if (p === '/settings'){
+      if (method === 'GET') return { settings: d.settings };
+      if (method === 'PATCH'){ Object.assign(d.settings, body); this.audit('settings_update', JSON.stringify(body)); this.save(); return {}; }
+    }
+
+    if (p === '/rectifications'){
+      const rows = d.rectifications.map(r => ({ ...r, student_name: (d.students.find(s => s.id === r.student_id) || {}).name || '' }));
+      return { rectifications: rows.slice().sort((a, b) => a.status === b.status ? b.id - a.id : (a.status === 'pending' ? -1 : 1)) };
+    }
+    if (p === '/rectifications/generate'){
+      const recs = d.records.filter(r => r.term_id === termId && !r.voided && r.delta < 0);
+      const agg = {};
+      recs.forEach(r => {
+        agg[r.student_id] = agg[r.student_id] || { pts: 0, big: [] };
+        agg[r.student_id].pts += Math.abs(r.delta);
+        if (Math.abs(r.delta) >= 10) agg[r.student_id].big.push(r);
+      });
+      const ids = Object.keys(agg).map(Number);
+      d.rectifications = d.rectifications.filter(x => !(x.type === 'labor' && x.status === 'pending' && ids.includes(x.student_id)));
+      const copyKeys = new Set(d.rectifications.filter(x => x.type === 'copy').map(r => r.student_id + '|' + r.title));
+      const laborKeys = new Set(d.rectifications.filter(x => x.type === 'labor').map(r => r.student_id + '|' + r.title));
+      let created = 0;
+      ids.forEach(id => {
+        const a = agg[id];
+        const laborTitle = '本学期累计扣 ' + a.pts + ' 分 → 义务劳动 ' + a.pts + ' 天';
+        if (!laborKeys.has(id + '|' + laborTitle)){
+          d.rectifications = d.rectifications.filter(x => !(x.type === 'labor' && x.status === 'pending' && x.student_id === id));
+          d.rectifications.push({ id: ++d.seq.rect, student_id: id, record_id: null, type: 'labor', status: 'pending',
+            title: laborTitle, created_at: nowISO() });
+          created++;
+        }
+        a.big.forEach(r => {
+          const pts = Math.abs(r.delta);
+          const copy = '单次扣 ' + pts + ' 分 → 罚抄班规 1 次并通过 90 分笔试（' + r.item_name + '）';
+          if (!copyKeys.has(id + '|' + copy)){
+            d.rectifications.push({ id: ++d.seq.rect, student_id: id, record_id: r.id, type: 'copy', status: 'pending',
+              title: copy, created_at: nowISO() });
+            copyKeys.add(id + '|' + copy); created++;
+          }
+        });
+      });
+      this.audit('rectify_generate', '生成 ' + created + ' 条'); this.save(); return { created, students: ids.length };
+    }
+    if ((m = p.match(/^\/rectifications\/(\d+)$/)) && method === 'PATCH'){
+      const r = d.rectifications.find(x => x.id === Number(m[1]));
+      if (!r) throw new Error('任务不存在');
+      r.status = body.status || 'done'; r.note = body.note || ''; r.done_at = r.status === 'done' ? nowISO() : null;
+      this.save(); return {};
+    }
+
+    if (p === '/audit') return { logs: d.audit_logs.slice().reverse().slice(0, 200) };
+    throw new Error('演示模式未实现接口：' + method + ' ' + p);
+  }
+};
+/* ===================== 接口层 ===================== */
+async function request(method, path, body){
+  if (S.mode === 'remote'){
+    const res = await fetch('/api' + path, {
+      method,
+      headers: { 'content-type': 'application/json' },
+      credentials: 'same-origin',
+      body: body ? JSON.stringify(body) : undefined
+    });
+    let j = null;
+    try { j = await res.json(); } catch(e){}
+    if (!res.ok || !j || !j.ok){
+      if (res.status === 401){ S.me = null; renderAuth(); throw new Error('登录已过期'); }
+      throw new Error((j && j.error) || ('请求失败 ' + res.status));
+    }
+    return j.data;
+  }
+  return Local.handle(method, path, body);
+}
+
+async function uploadFile(file){
+  if (S.mode === 'local'){
+    return new Promise((resolve, reject) => {
+      if (file.size > 1.2 * 1024 * 1024) return reject(new Error('演示模式下图片需小于 1.2MB'));
+      const fr = new FileReader();
+      fr.onload = () => resolve({ key: fr.result, url: fr.result });
+      fr.onerror = () => reject(new Error('读取失败'));
+      fr.readAsDataURL(file);
+    });
+  }
+  const fd = new FormData();
+  fd.append('file', file);
+  const res = await fetch('/api/upload', { method: 'POST', body: fd, credentials: 'same-origin' });
+  const j = await res.json().catch(() => null);
+  if (!res.ok || !j || !j.ok) throw new Error((j && j.error) || '上传失败');
+  return j.data;
+}
+
+/* ===================== 启动与会话 ===================== */
+async function boot(){
+  S.route = 'home';
+  try {
+    const res = await fetch('/api/health', { headers: { accept: 'application/json' } });
+    if (res.ok){
+      const j = await res.json();
+      if (j && j.ok && j.data && j.data.db === 'd1'){ S.mode = 'remote'; S.initialized = !!j.data.initialized; }
+    }
+  } catch(e){ S.mode = 'local'; }
+  if (S.mode === 'local'){ Local.init(); S.initialized = true; }
+  if (!S.initialized){ renderSetup(); return; }
+  try {
+    S.me = await request('GET', '/me');
+    await loadCore();
+    renderApp();
+  } catch(e){ S.me = null; renderAuth(); }
+}
+
+async function loadCore(){
+  const b = await request('GET', '/bootstrap');
+  S.me = b.me || S.me;
+  S.settings = b.settings || {};
+  S.terms = b.terms || [];
+  S.term = b.currentTerm || null;
+  S.categories = b.categories || [];
+  S.items = b.items || [];
+  S.hasBucket = !!b.hasBucket;
+  await loadScores();
+  if (S.settings.class_name) document.title = S.settings.class_name + ' · 操行分管理';
+}
+
+async function loadScores(){
+  if (!S.term){ S.scores = []; return; }
+  const r = await request('GET', '/scores?term=' + S.term.id);
+  S.scores = r.students || [];
+  S.initial = r.initial || 100;
+}
+
+/* ===================== 登录 / 初始化 ===================== */
+function renderAuth(){
+  $('#appView').classList.add('hide');
+  $('#fabEntry').classList.add('hide');
+  const v = $('#authView');
+  v.classList.remove('hide');
+  v.innerHTML = `
+    <div class="auth">
+      <div class="logo">班</div>
+      <h1>班级操行分管理</h1>
+      <p class="sub">量化考核 · 学期计分 · ${S.mode === 'remote' ? '数据云端保存' : '本机演示数据'}</p>
+      <div class="field">
+        <div class="f-label">账号</div>
+        <input class="input" id="loginUser" autocomplete="username" placeholder="请输入账号" />
+      </div>
+      <div class="field">
+        <div class="f-label">密码</div>
+        <input class="input" id="loginPwd" type="password" autocomplete="current-password" placeholder="请输入密码" />
+      </div>
+      <div class="err" id="loginErr"></div>
+      <button class="btn-primary" id="loginBtn">登 录</button>
+      ${S.mode === 'local' ? `<div class="demo">
+        <b>演示模式</b>（数据保存在本机浏览器）<br>
+        主账号 <b>admin / 123456</b>　可修改 <b>teacher / 123456</b><br>
+        录入 <b>recorder / 123456</b>　只读 <b>parent / 123456</b>
+      </div>` : ''}
+    </div>`;
+  const go = async () => {
+    const username = $('#loginUser').value.trim();
+    const password = $('#loginPwd').value;
+    if (!username || !password) { $('#loginErr').textContent = '请输入账号和密码'; return; }
+    $('#loginBtn').disabled = true;
+    try {
+      await request('POST', '/login', { username, password });
+      S.me = await request('GET', '/me');
+      await loadCore();
+      renderApp();
+    } catch(e){
+      $('#loginErr').textContent = e.message;
+      $('#loginBtn').disabled = false;
+    }
+  };
+  $('#loginBtn').onclick = go;
+  $('#loginPwd').onkeydown = e => { if (e.key === 'Enter') go(); };
+  $('#loginUser').onkeydown = e => { if (e.key === 'Enter') $('#loginPwd').focus(); };
+}
+
+function renderSetup(){
+  $('#appView').classList.add('hide');
+  const v = $('#authView');
+  v.classList.remove('hide');
+  v.innerHTML = `
+    <div class="auth">
+      <div class="logo">班</div>
+      <h1>系统初始化</h1>
+      <p class="sub">首次使用，请创建主账号（唯一管理员）</p>
+      <div class="field">
+        <div class="f-label">班级名称</div>
+        <input class="input" id="setupClass" value="高二（3）班" />
+      </div>
+      <div class="field">
+        <div class="f-label">主账号</div>
+        <input class="input" id="setupUser" placeholder="建议用拼音，如 admin" autocomplete="username" />
+      </div>
+      <div class="field">
+        <div class="f-label">显示名称</div>
+        <input class="input" id="setupName" value="班主任" />
+      </div>
+      <div class="field">
+        <div class="f-label">密码<span class="hint">至少 6 位</span></div>
+        <input class="input" id="setupPwd" type="password" autocomplete="new-password" />
+      </div>
+      <div class="err" id="setupErr"></div>
+      <button class="btn-primary" id="setupBtn">创建并进入</button>
+      <div class="demo">创建后会自动生成《班级量化考核细则》的四大类与 40 个加减分项目。</div>
+    </div>`;
+  $('#setupBtn').onclick = async () => {
+    const username = $('#setupUser').value.trim();
+    const password = $('#setupPwd').value;
+    if (!username || password.length < 6){ $('#setupErr').textContent = '账号必填，密码至少 6 位'; return; }
+    $('#setupBtn').disabled = true;
+    try {
+      await fetch('/api/setup', { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ username, password, displayName: $('#setupName').value.trim() || '主账号' }) });
+      await fetch('/api/settings', { method: 'PATCH', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ class_name: $('#setupClass').value.trim() || '我的班级' }) });
+      location.reload();
+    } catch(e){ $('#setupErr').textContent = '初始化失败：' + e.message; $('#setupBtn').disabled = false; }
+  };
+}
+
+/* ===================== 主界面骨架 ===================== */
+function renderApp(){
+  $('#authView').classList.add('hide');
+  $('#appView').classList.remove('hide');
+  const me = S.me || {};
+  $('#hdrTitle').textContent = (S.settings.class_name || '我的班级') + ' · 操行分管理';
+  $('#hdrSub').textContent = (S.term && S.term.academic_year ? S.term.academic_year + ' 学年 · ' : '') + '量化考核';
+  $('#hdrTerm').textContent = S.term ? S.term.name : '未设置学期';
+  $('#hdrAvatar').textContent = (me.displayName || '用').slice(0, 1);
+  $('#hdrName').textContent = me.displayName || '';
+  const roleEl = $('#hdrRole');
+  roleEl.textContent = ROLE_TEXT[me.role] || '';
+  roleEl.className = 'u-role' + (me.role === 'admin' ? ' admin' : '');
+  renderNav();
+  render();
+  $('#logoutBtn').onclick = async () => {
+    try { await request('POST', '/logout'); } catch(e){}
+    S.me = null;
+    renderAuth();
+  };
+}
+
+function renderNav(){
+  const role = (S.me || {}).role || 'read';
+  const tabs = NAV_TABS.filter(t => t.roles.includes(role));
+  $('#navIn').innerHTML = tabs.map(t =>
+    `<button class="nav-tab ${S.route === t.key ? 'on' : ''}" data-route="${t.key}">${t.label}</button>`
+  ).join('');
+  $$('#navIn .nav-tab').forEach(b => b.onclick = () => {
+    S.route = b.dataset.route;
+    renderNav(); render(); window.scrollTo({ top: 0 });
+  });
+}
+
+function render(){
+  const canEntry = ROLE_RANK[(S.me || {}).role] >= 2;
+  $('#fabEntry').classList.toggle('hide', S.route !== 'home' || !canEntry);
+  const r = S.route;
+  if (r === 'home') renderHome();
+  else if (r === 'roster') renderRoster();
+  else if (r === 'items') renderItems();
+  else if (r === 'item') renderItemStats();
+  else if (r === 'rectify') renderRectify();
+  else if (r === 'users') renderUsers();
+  else if (r === 'terms') renderTerms();
+  else if (r === 'settings') renderSettings();
+  else if (r === 'audit') renderAudit();
+}
+
+/* ===================== 首页 ===================== */
+function visibleScores(){
+  const q = S.q.trim().toLowerCase();
+  const today = todayStr();
+  let list = S.scores.filter(s => {
+    if (q && !(s.name.toLowerCase().includes(q) || s.no.includes(q))) return false;
+    if (S.filter === 'warn' && s.score >= 80) return false;
+    if (S.filter === 'cadre' && !s.cadre) return false;
+    if (S.filter === 'today' && !s.todayDelta) return false;
+    return true;
+  });
+  list.sort((a, b) => {
+    if (S.sort === 'score-desc') return b.score - a.score || a.no.localeCompare(b.no);
+    if (S.sort === 'score-asc') return a.score - b.score || a.no.localeCompare(b.no);
+    if (S.sort === 'no') return a.no.localeCompare(b.no);
+    return a.name.localeCompare(b.name, 'zh');
+  });
+  return list;
+}
+
+function renderHome(){
+  const list = S.scores;
+  const initial = S.initial || 100;
+  const avg = list.length ? (list.reduce((a, s) => a + s.score, 0) / list.length) : 0;
+  const todayRecs = list.filter(s => s.todayDelta).length;
+  const warn = list.filter(s => s.score < Number(S.settings.warn_score || 80));
+  const danger = list.filter(s => s.score < Number(S.settings.danger_score || 60));
+  const cadreLimit = Number(S.settings.cadre_limit || 10);
+  const cadreRisk = list.filter(s => s.cadre && -s.sum_delta >= cadreLimit);
+
+  $('#view').innerHTML = `
+    <section class="stats">
+      <div class="stat"><span class="s-label">在册学生</span>
+        <span class="s-value num">${list.length}<span class="s-unit">人</span></span>
+        <span class="s-sub">初始 ${initial} 分起算</span></div>
+      <div class="stat"><span class="s-label">班级平均分</span>
+        <span class="s-value num">${avg.toFixed(1)}<span class="s-unit">分</span></span>
+        <span class="s-sub">${S.term ? esc(S.term.name) : '未设置学期'}</span></div>
+      <div class="stat"><span class="s-label">今日有变动</span>
+        <span class="s-value num">${todayRecs}<span class="s-unit">人</span></span>
+        <span class="s-sub">共 ${list.reduce((a, s) => a + s.rec_count, 0)} 条学期记录</span></div>
+      <div class="stat"><span class="s-label">需关注学生</span>
+        <span class="s-value num">${warn.length}<span class="s-unit">人</span></span>
+        <span class="s-sub warn">低于 ${S.settings.warn_score || 80} 分 · 需联系家长</span></div>
+    </section>
+    ${warn.length ? `<div class="alertbar"><span>⚠</span>
+      <span>有 <b>${warn.length}</b> 名学生积分低于 ${S.settings.warn_score || 80} 分${danger.length ? '，其中 <b>' + danger.length + '</b> 人低于 ' + (S.settings.danger_score || 60) + ' 分' : ''}，按细则需与家长联系。</span>
+      <button class="go" id="alertGo">立即查看</button></div>` : ''}
+    ${cadreRisk.length ? `<div class="alertbar"><span>⚠</span>
+      <span><b>${cadreRisk.map(s => esc(s.name)).join('、')}</b> 本学期累计扣分已达 ${cadreLimit} 分，按细则 b 条应撤销班干部职务。</span></div>` : ''}
+    <section class="toolbar">
+      <div class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#606b80" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="q" type="search" placeholder="搜索姓名 / 学号" value="${esc(S.q)}" />
+      </div>
+      <div class="chips" id="filterChips">
+        ${[['all','全部学生'],['warn','需关注'],['cadre','班干部'],['today','今日有变动']].map(([k, l]) =>
+          `<button class="chip ${S.filter === k ? 'on' : ''}" data-filter="${k}">${l}</button>`).join('')}
+      </div>
+      <div class="tool-right">
+        <button class="btn" id="monthBtn">周/月小结</button>
+        <select class="sortsel" id="sortSel">
+          ${[['score-desc','分数从高到低'],['score-asc','分数从低到高'],['no','按学号'],['name','按姓名']].map(([k, l]) =>
+            `<option value="${k}" ${S.sort === k ? 'selected' : ''}>${l}</option>`).join('')}
+        </select>
+        <div class="viewtoggle" id="viewToggle">
+          <button class="${S.view === 'cards' ? 'on' : ''}" data-view="cards">卡片</button>
+          <button class="${S.view === 'table' ? 'on' : ''}" data-view="table">表格</button>
+        </div>
+      </div>
+    </section>
+    <section id="wallWrap"></section>`;
+
+  renderWall();
+  $('#q').oninput = e => { S.q = e.target.value; renderWall(); };
+  $$('#filterChips .chip').forEach(b => b.onclick = () => {
+    S.filter = b.dataset.filter;
+    $$('#filterChips .chip').forEach(x => x.classList.toggle('on', x === b));
+    renderWall();
+  });
+  $('#sortSel').onchange = e => { S.sort = e.target.value; renderWall(); };
+  $$('#viewToggle button').forEach(b => b.onclick = () => {
+    S.view = b.dataset.view;
+    $$('#viewToggle button').forEach(x => x.classList.toggle('on', x === b));
+    renderWall();
+  });
+  const ago = $('#alertGo');
+  if (ago) ago.onclick = () => {
+    S.filter = 'warn';
+    $$('#filterChips .chip').forEach(x => x.classList.toggle('on', x.dataset.filter === 'warn'));
+    renderWall();
+  };
+  $('#monthBtn').onclick = openMonthReport;
+}
+
+function renderWall(){
+  const list = visibleScores();
+  const wrap = $('#wallWrap');
+  if (!wrap) return;
+  if (S.view === 'table'){
+    wrap.innerHTML = `<section class="panel"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>学号</th><th>姓名</th><th>性别</th><th>身份</th><th>加分</th><th>减分</th><th>本学期积分</th><th>记录</th></tr></thead>
+      <tbody>${list.map(s => {
+        const plus = s.sum_delta > 0 ? s.sum_delta : 0;
+        const minus = s.sum_delta < 0 ? s.sum_delta : 0;
+        return `<tr class="clickable" data-id="${s.id}">
+          <td class="num">${s.no}</td><td><b>${esc(s.name)}</b></td><td>${s.gender || '—'}</td>
+          <td>${s.cadre ? `<span class="tag admin">${esc(s.cadre)}</span>` : '<span class="tag muted">学生</span>'}</td>
+          <td class="num" style="color:var(--green)">+${plus}</td>
+          <td class="num" style="color:var(--red)">${minus}</td>
+          <td class="num" style="font-weight:700;color:${scoreColor(s.score)}">${s.score}</td>
+          <td class="num">${s.rec_count} 条</td></tr>`;
+      }).join('') || `<tr><td colspan="8"><div class="empty">没有符合条件的学生</div></td></tr>`}</tbody>
+    </table></div></section>`;
+    $$('#wallWrap tbody tr[data-id]').forEach(tr => tr.onclick = () => openDetail(Number(tr.dataset.id)));
+    return;
+  }
+  if (!list.length){ wrap.innerHTML = `<div class="panel"><div class="empty">没有符合条件的学生</div></div>`; return; }
+  wrap.innerHTML = `<section class="wall">${list.map(st => {
+    const td = st.todayDelta;
+    const pct = Math.max(0, Math.min(100, (st.score - 60) / 50 * 100));
+    const barCls = st.score < 80 ? 'danger' : st.score < 90 ? 'warn' : '';
+    return `<div class="card" data-id="${st.id}">
+      <div class="card-top">
+        <div class="avatar" style="background:${avatarStyle(st.name)}">${esc(st.name.slice(0, 1))}</div>
+        <div class="who"><span class="name">${esc(st.name)}</span>
+          <span class="meta num">${st.no} · ${st.gender || '—'}</span></div>
+        <span class="cadre ${st.cadre ? '' : 'plain'}">${esc(st.cadre || '学生')}</span>
+      </div>
+      <div class="score-row">
+        <span class="score num ${scoreClass(st.score)}">${st.score}</span><span class="unit">分</span>
+        ${td ? `<span class="trend ${td > 0 ? 'up' : 'down'} num">今日 ${sign(td)}</span>` : ''}
+      </div>
+      <div class="bar"><i class="${barCls}" style="width:${pct}%"></i></div>
+      ${ROLE_RANK[(S.me || {}).role] >= 2 ? `<div class="card-actions">
+        <button class="qa plus" data-quick="plus" data-id="${st.id}">＋ 加分</button>
+        <button class="qa minus" data-quick="minus" data-id="${st.id}">－ 减分</button>
+      </div>` : ''}
+    </div>`;
+  }).join('')}</section>`;
+
+  $$('#wallWrap .card').forEach(card => card.onclick = e => {
+    const q = e.target.closest('[data-quick]');
+    if (q){ e.stopPropagation(); openDrawer(Number(q.dataset.id), q.dataset.quick === 'plus' ? 'add' : 'sub'); return; }
+    openDetail(Number(card.dataset.id));
+  });
+}
+/* ===================== 学生名册 ===================== */
+async function renderRoster(){
+  const canEdit = ROLE_RANK[S.me.role] >= 3;
+  const v = $('#view');
+  v.innerHTML = `<div class="panel"><div class="empty">加载中…</div></div>`;
+  const r = await request('GET', '/students');
+  S.students = r.students || [];
+  const rows = S.students.slice().sort((a, b) => a.no.localeCompare(b.no));
+
+  v.innerHTML = `
+    <div class="page-head">
+      <div><h1>学生名册</h1><p>共 ${rows.length} 人 · 学号唯一 · 支持表格批量导入导出</p></div>
+      <div class="page-actions">
+        <button class="btn" id="tplBtn">下载模板</button>
+        <button class="btn" id="exportBtn">导出名册</button>
+        ${canEdit ? `<button class="btn" id="importBtn">批量导入</button>
+        <button class="btn primary" id="addStu">＋ 新增学生</button>` : ''}
+      </div>
+    </div>
+    <div class="panel"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>学号</th><th>姓名</th><th>性别</th><th>出生年月</th><th>身份</th><th>状态</th><th>备注</th>${canEdit ? '<th style="text-align:right">操作</th>' : ''}</tr></thead>
+      <tbody>${rows.map(s => `<tr>
+        <td class="num">${s.no}</td>
+        <td><b>${esc(s.name)}</b></td>
+        <td>${s.gender || '—'}</td>
+        <td class="num">${s.birth || '—'}</td>
+        <td>${s.cadre ? `<span class="tag admin">${esc(s.cadre)}</span>` : '<span class="tag muted">学生</span>'}</td>
+        <td>${s.status === '在读' ? '<span class="tag up">在读</span>' : `<span class="tag">${esc(s.status)}</span>`}</td>
+        <td style="color:var(--ink3);font-size:12px">${esc(s.note || '')}</td>
+        ${canEdit ? `<td><div class="cell-actions">
+          <button class="btn sm" data-edit="${s.id}">编辑</button>
+          <button class="btn sm danger" data-del="${s.id}">删除</button></div></td>` : ''}
+      </tr>`).join('') || `<tr><td colspan="8"><div class="empty">名册为空，先新增或批量导入学生</div></td></tr>`}</tbody>
+    </table></div></div>`;
+
+  $('#tplBtn').onclick = () => download('学生名册模板.csv', '学号,姓名,性别,出生年月,入学日期,状态,身份,备注\n20260001,张三,男,2009-05,2026-09-01,在读,班长,\n20260002,李四,女,2009-08,2026-09-01,在读,,');
+  $('#exportBtn').onclick = async () => {
+    try {
+      if (S.mode === 'remote'){
+        const res = await fetch('/api/students/export', { credentials: 'same-origin' });
+        const text = await res.text();
+        download('学生名册_' + todayStr() + '.csv', text.replace(/\ufeff/g, ''));
+      } else {
+        const d = await request('GET', '/students/export');
+        download('学生名册_' + todayStr() + '.csv', d.csv);
+      }
+      toast('已导出名册');
+    } catch(e){ toast(e.message, true); }
+  };
+  if (canEdit){
+    $('#addStu').onclick = () => openStudentForm();
+    $('#importBtn').onclick = openImport;
+    $$('[data-edit]').forEach(b => b.onclick = () => openStudentForm(Number(b.dataset.edit)));
+    $$('[data-del]').forEach(b => b.onclick = async () => {
+      const st = S.students.find(x => x.id === Number(b.dataset.del));
+      if (!st) return;
+      if (!confirm(`确认删除学生「${st.name}」？删除后不可恢复。`)) return;
+      try { await request('DELETE', '/students/' + st.id); toast('已删除'); renderRoster(); }
+      catch(e){ toast(e.message, true); }
+    });
+  }
+}
+
+/* ===================== 考核细则 ===================== */
+function itemValueText(it){
+  if (it.value_type === 'range') return `${it.min_score} ~ ${it.max_score}`;
+  if (it.value_type === 'tier') return '按等级';
+  return sign(it.score);
+}
+function itemTypeText(it){
+  return it.value_type === 'range' ? '区间' : it.value_type === 'tier' ? '分档' : '固定';
+}
+function renderItems(){
+  const canEdit = ROLE_RANK[S.me.role] >= 3;
+  const isAdmin = S.me.role === 'admin';
+  const catOrder = S.categories.slice().sort((a, b) => a.sort_no - b.sort_no);
+  const activeItems = S.items.filter(i => i.active);
+
+  const blocks = catOrder.map(cat => {
+    const list = activeItems.filter(i => i.category_id === cat.id);
+    const groups = {};
+    list.forEach(i => { const g = i.group_name || '未分组'; (groups[g] = groups[g] || []).push(i); });
+    return `<div class="cat-block">
+      <div class="cat-title"><span class="dot"></span>${esc(cat.name)}<span class="cnt">${list.length} 项</span></div>
+      <div class="panel">
+        ${Object.entries(groups).map(([g, arr]) => arr.map((it, idx) => `
+          <div class="item-row">
+            <div class="ir-name">
+              <div class="n">${idx === 0 ? esc(it.name) : esc(it.name)}</div>
+              <div class="g">${esc(g)}${it.unit ? ' · 按' + esc(it.unit) : ''}${it.owner ? ' · ' + esc(it.owner) : ''}</div>
+            </div>
+            <div class="ir-val num ${it.direction === 'add' ? 'up' : 'down'}">${itemValueText(it)}</div>
+            <div class="ir-unit">${itemTypeText(it)}</div>
+            <div class="ir-owner">${it.evidence_required ? '<span class="tag admin">需佐证</span>' : '<span class="tag muted">佐证可选</span>'}</div>
+            <div class="ir-actions">
+              <button class="btn sm" data-item="${it.id}">明细</button>
+              ${canEdit ? `<button class="btn sm" data-edititem="${it.id}">编辑</button>` : ''}
+            </div>
+          </div>`).join('')).join('')}
+      </div>
+    </div>`;
+  }).join('');
+
+  $('#view').innerHTML = `
+    <div class="page-head">
+      <div><h1>考核细则</h1><p>共 ${activeItems.length} 个加减分项目 · 分值修改受权限控制 · 历史记录不受影响</p></div>
+      <div class="page-actions">${isAdmin ? '<button class="btn primary" id="addItem">＋ 新增项目</button>' : ''}</div>
+    </div>
+    <div class="hintbox" style="margin-bottom:14px">
+      分值一旦设定，只有具备「可修改分值」权限的账号才能调整；调整只影响之后新录入的记录，已记分数按当时分值快照保存。
+    </div>
+    ${blocks}`;
+
+  if (isAdmin) $('#addItem').onclick = () => openItemForm();
+  $$('[data-item]').forEach(b => b.onclick = () => { S.itemId = Number(b.dataset.item); S.route = 'item'; renderNav(); render(); });
+  $$('[data-edititem]').forEach(b => b.onclick = () => openItemForm(Number(b.dataset.edititem)));
+}
+
+/* ===================== 项目明细统计 ===================== */
+async function renderItemStats(){
+  const item = S.items.find(i => i.id === S.itemId) || {};
+  const v = $('#view');
+  v.innerHTML = `<div class="panel"><div class="empty">加载中…</div></div>`;
+  const d = await request('GET', '/items/' + item.id + '/stats?term=' + (S.term ? S.term.id : 0));
+  const rows = d.rows || [];
+  const totalCnt = rows.reduce((a, r) => a + r.cnt, 0);
+  const totalScore = rows.reduce((a, r) => a + r.total, 0);
+
+  v.innerHTML = `
+    <div class="page-head">
+      <div>
+        <h1>${esc(item.name)}</h1>
+        <p>${esc((S.categories.find(c => c.id === item.category_id) || {}).name || '')} · 单次 ${itemValueText(item)} · 责任岗位 ${esc(item.owner || '—')}</p>
+      </div>
+      <div class="page-actions"><button class="btn" id="backItems">返回细则</button></div>
+    </div>
+    <div class="stats" style="grid-template-columns:repeat(3,1fr)">
+      <div class="stat"><span class="s-label">涉及学生</span><span class="s-value num">${rows.length}<span class="s-unit">人</span></span><span class="s-sub">本学期</span></div>
+      <div class="stat"><span class="s-label">记录次数</span><span class="s-value num">${totalCnt}<span class="s-unit">次</span></span><span class="s-sub">含批量录入</span></div>
+      <div class="stat"><span class="s-label">累计分值</span><span class="s-value num" style="color:${totalScore >= 0 ? 'var(--green)' : 'var(--red)'}">${sign(totalScore)}</span><span class="s-sub">正向为加分</span></div>
+    </div>
+    <div class="panel"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>学号</th><th>姓名</th><th>次数</th><th>累计分值</th><th>最近一次</th></tr></thead>
+      <tbody>${rows.map(r => `<tr class="clickable" data-id="${r.id}">
+        <td class="num">${r.no}</td><td><b>${esc(r.name)}</b></td><td class="num">${r.cnt}</td>
+        <td class="num" style="font-weight:700;color:${r.total >= 0 ? 'var(--green)' : 'var(--red)'}">${sign(r.total)}</td>
+        <td class="num">${r.last || '—'}</td></tr>`).join('') || '<tr><td colspan="5"><div class="empty">本学期该项目还没有记录</div></td></tr>'}</tbody>
+    </table></div></div>`;
+  $('#backItems').onclick = () => { S.route = 'items'; renderNav(); render(); };
+  $$('tbody tr[data-id]').forEach(tr => tr.onclick = () => openDetail(Number(tr.dataset.id)));
+}
+
+/* ===================== 整改台账 ===================== */
+async function renderRectify(){
+  const v = $('#view');
+  v.innerHTML = `<div class="panel"><div class="empty">加载中…</div></div>`;
+  const d = await request('GET', '/rectifications');
+  const rows = d.rectifications || [];
+  const pending = rows.filter(r => r.status === 'pending');
+  const done = rows.filter(r => r.status === 'done');
+  const canEdit = ROLE_RANK[S.me.role] >= 3;
+
+  v.innerHTML = `
+    <div class="page-head">
+      <div><h1>整改台账</h1><p>依据细则 c 条：义务劳动、罚抄班规 + 90 分笔试 · 待完成 ${pending.length} 项</p></div>
+      <div class="page-actions">
+        ${S.me.role === 'admin' ? '<button class="btn" id="genBtn">按细则生成本学期任务</button>' : ''}
+      </div>
+    </div>
+    <div class="panel"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>学生</th><th>任务</th><th>类型</th><th>生成时间</th><th>状态</th>${ROLE_RANK[S.me.role] >= 2 ? '<th style="text-align:right">操作</th>' : ''}</tr></thead>
+      <tbody>${rows.map(r => `<tr>
+        <td><b>${esc(r.student_name || '')}</b></td>
+        <td style="max-width:420px">${esc(r.title)}</td>
+        <td>${r.type === 'copy' ? '<span class="tag down">罚抄+笔试</span>' : '<span class="tag">义务劳动</span>'}</td>
+        <td class="num" style="color:var(--ink3)">${(r.created_at || '').slice(0, 10)}</td>
+        <td>${r.status === 'done' ? '<span class="tag up">已完成</span>' : '<span class="tag admin">待完成</span>'}</td>
+        ${ROLE_RANK[S.me.role] >= 2 ? `<td><div class="cell-actions">${r.status === 'pending' && canEdit ?
+          `<button class="btn sm" data-done="${r.id}">标记完成</button>` : ''}</div></td>` : ''}
+      </tr>`).join('') || '<tr><td colspan="6"><div class="empty">暂无整改任务，扣分记录会产生待办</div></td></tr>'}</tbody>
+    </table></div></div>`;
+
+  const gen = $('#genBtn');
+  if (gen) gen.onclick = async () => {
+    if (!confirm('将按本学期所有扣分记录生成义务劳动 / 罚抄任务（已存在的不会重复）。是否继续？')) return;
+    try {
+      const r = await request('POST', '/rectifications/generate', { termId: S.term.id });
+      toast('已生成 ' + r.created + ' 条整改任务，覆盖 ' + r.students + ' 名学生');
+      renderRectify();
+    } catch(e){ toast(e.message, true); }
+  };
+  $$('[data-done]').forEach(b => b.onclick = async () => {
+    try { await request('PATCH', '/rectifications/' + b.dataset.done, { status: 'done' }); toast('已标记完成'); renderRectify(); }
+    catch(e){ toast(e.message, true); }
+  });
+}
+
+/* ===================== 账号权限 ===================== */
+async function renderUsers(){
+  const v = $('#view');
+  v.innerHTML = `<div class="panel"><div class="empty">加载中…</div></div>`;
+  const d = await request('GET', '/users');
+  const users = d.users || [];
+  const roleTag = u => u.role === 'admin' ? '<span class="tag admin">主账号</span>' :
+    `<span class="tag ${u.role === 'edit' ? 'up' : u.role === 'entry' ? '' : 'muted'}">${ROLE_TEXT[u.role]}</span>`;
+
+  v.innerHTML = `
+    <div class="page-head">
+      <div><h1>账号与权限</h1><p>一个主账号 + 多个子账号 · 主账号可分配权限与「改分值」开关</p></div>
+      <div class="page-actions"><button class="btn primary" id="addUser">＋ 新建子账号</button></div>
+    </div>
+    <div class="panel"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>账号</th><th>显示名称</th><th>权限</th><th>改分值</th><th>状态</th><th>创建时间</th><th style="text-align:right">操作</th></tr></thead>
+      <tbody>${users.map(u => `<tr>
+        <td><b>${esc(u.username)}</b></td>
+        <td>${esc(u.display_name)}</td>
+        <td>${roleTag(u)}</td>
+        <td>${u.canEditScore ? '<span class="tag up">允许</span>' : '<span class="tag muted">不允许</span>'}</td>
+        <td>${u.status === 'active' ? '<span class="tag up">启用</span>' : '<span class="tag muted">已停用</span>'}</td>
+        <td class="num" style="color:var(--ink3)">${(u.created_at || '').slice(0, 10)}</td>
+        <td><div class="cell-actions">
+          <button class="btn sm" data-edituser="${u.id}">编辑</button>
+          ${u.role === 'admin' ? '' : `<button class="btn sm ${u.status === 'active' ? 'danger' : ''}" data-toggle="${u.id}" data-status="${u.status}">${u.status === 'active' ? '停用' : '启用'}</button>`}
+        </div></td>
+      </tr>`).join('')}</tbody>
+    </table></div></div>
+    <div class="hintbox" style="margin-top:14px">
+      权限说明：<b>只读</b> 仅查看；<b>录入</b> 可新增记录；<b>可修改</b> 可修改/作废记录、编辑名册与项目；<b>主账号</b> 拥有全部权限，可管理账号、学期、设置与审计。「改分值」是独立开关，只授予需要调整细则分值的人。
+    </div>`;
+
+  $('#addUser').onclick = () => openUserForm();
+  $$('[data-edituser]').forEach(b => b.onclick = () => openUserForm(Number(b.dataset.edituser)));
+  $$('[data-toggle]').forEach(b => b.onclick = async () => {
+    try {
+      await request('PATCH', '/users/' + b.dataset.toggle, { status: b.dataset.status === 'active' ? 'disabled' : 'active' });
+      toast('已更新'); renderUsers();
+    } catch(e){ toast(e.message, true); }
+  });
+}
+
+/* ===================== 学期管理 ===================== */
+async function renderTerms(){
+  const v = $('#view');
+  const d = await request('GET', '/terms');
+  const terms = d.terms || [];
+  const year = new Date().getFullYear();
+  v.innerHTML = `
+    <div class="page-head"><div><h1>学期管理</h1><p>每学期独立从 100 分起算 · 历史学期数据永久保留可查</p></div></div>
+    <div class="panel" style="margin-bottom:14px"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>学期</th><th>起止日期</th><th>状态</th><th style="text-align:right">操作</th></tr></thead>
+      <tbody>${terms.map(t => `<tr>
+        <td><b>${esc(t.name)}</b></td>
+        <td class="num" style="color:var(--ink3)">${t.start_date || '—'} ~ ${t.end_date || '—'}</td>
+        <td>${t.is_current ? '<span class="tag up">当前学期</span>' : (t.start_date && t.start_date > todayStr() ? '<span class="tag">未开始</span>' : '<span class="tag muted">非当前学期</span>')}</td>
+        <td><div class="cell-actions">${t.is_current ? '' : `<button class="btn sm" data-activate="${t.id}">设为当前</button>`}</div></td>
+      </tr>`).join('')}</tbody>
+    </table></div></div>
+    <div class="panel panel-pad">
+      <div class="f-label"><span>新增学期</span><span class="hint">切换后新记录计入新学期，分数重新从 100 起算</span></div>
+      <div class="grid3">
+        <div><div class="f-label">学年</div><input class="input" id="termYear" value="${year}-${year+1}" placeholder="2026-2027" /></div>
+        <div><div class="f-label">学期</div><select class="select" id="termIndex"><option value="1">上学期</option><option value="2">下学期</option></select></div>
+        <div><div class="f-label">操作</div><button class="btn primary" id="addTerm" style="width:100%;height:36px">创建学期</button></div>
+      </div>
+    </div>`;
+  $$('[data-activate]').forEach(b => b.onclick = async () => {
+    if (!confirm('切换学期后，首页与录入将按新学期计算（历史数据不受影响）。继续？')) return;
+    try { await request('POST', '/terms/' + b.dataset.activate + '/activate'); await loadCore(); renderTerms(); toast('已切换学期'); }
+    catch(e){ toast(e.message, true); }
+  });
+  $('#addTerm').onclick = async () => {
+    try {
+      await request('POST', '/terms', { academicYear: $('#termYear').value.trim(), termIndex: Number($('#termIndex').value) });
+      toast('学期已创建'); renderTerms();
+    } catch(e){ toast(e.message, true); }
+  };
+}
+
+/* ===================== 系统设置 ===================== */
+async function renderSettings(){
+  const st = S.settings;
+  const v = $('#view');
+  v.innerHTML = `
+    <div class="page-head"><div><h1>系统设置</h1><p>班级名称、初始分与预警阈值均可调整，细则变更无需改代码</p></div></div>
+    <div class="panel panel-pad" style="max-width:720px">
+      <div class="field"><div class="f-label">班级名称</div>
+        <input class="input" id="setClass" value="${esc(st.class_name || '')}" /></div>
+      <div class="grid2">
+        <div class="field"><div class="f-label">学期初始分</div>
+          <input class="input" id="setInitial" type="number" value="${esc(st.initial_score || '100')}" /></div>
+        <div class="field"><div class="f-label">班干部月扣分上限<span class="hint">达上限撤销职务</span></div>
+          <input class="input" id="setCadre" type="number" value="${esc(st.cadre_limit || '10')}" /></div>
+        <div class="field"><div class="f-label">预警分（联系家长）</div>
+          <input class="input" id="setWarn" type="number" value="${esc(st.warn_score || '80')}" /></div>
+        <div class="field"><div class="f-label">严重预警分（回家反思）</div>
+          <input class="input" id="setDanger" type="number" value="${esc(st.danger_score || '60')}" /></div>
+      </div>
+      <button class="btn primary" id="saveSettings">保存设置</button>
+    </div>`;
+  $('#saveSettings').onclick = async () => {
+    try {
+      await request('PATCH', '/settings', {
+        class_name: $('#setClass').value.trim(),
+        initial_score: $('#setInitial').value,
+        cadre_limit: $('#setCadre').value,
+        warn_score: $('#setWarn').value,
+        danger_score: $('#setDanger').value
+      });
+      await loadCore();
+      renderApp();
+      toast('设置已保存');
+    } catch(e){ toast(e.message, true); }
+  };
+}
+
+/* ===================== 审计日志 ===================== */
+const ACTION_TEXT = {
+  student_create: '新增学生', student_update: '修改学生', student_delete: '删除学生', student_import: '批量导入',
+  record_create: '录入记录', record_void: '作废记录', item_create: '新增项目', item_update: '修改项目',
+  user_create: '新建账号', user_update: '修改账号', term_create: '新增学期', term_activate: '切换学期',
+  settings_update: '修改设置', rectify_generate: '生成整改', login: '登录'
+};
+async function renderAudit(){
+  const v = $('#view');
+  v.innerHTML = `<div class="panel"><div class="empty">加载中…</div></div>`;
+  const d = await request('GET', '/audit');
+  const logs = d.logs || [];
+  v.innerHTML = `
+    <div class="page-head"><div><h1>审计日志</h1><p>分值调整、记录作废、账号变更均留痕，最近 200 条</p></div></div>
+    <div class="panel"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>时间</th><th>操作人</th><th>操作</th><th>说明</th></tr></thead>
+      <tbody>${logs.map(l => `<tr>
+        <td class="num" style="color:var(--ink3);white-space:nowrap">${(l.created_at || '').replace('T', ' ').slice(0, 16)}</td>
+        <td>${esc(l.user_name || '')}</td>
+        <td><span class="tag">${ACTION_TEXT[l.action] || esc(l.action)}</span></td>
+        <td style="color:var(--ink2)">${esc(l.detail || '')}</td>
+      </tr>`).join('') || '<tr><td colspan="4"><div class="empty">暂无日志</div></td></tr>'}</tbody>
+    </table></div></div>`;
+}
+/* ===================== 弹窗基础 ===================== */
+function openModal(html, wide){
+  const box = $('#modalBox');
+  box.className = 'modal' + (wide === 'sm' ? ' sm' : '');
+  box.innerHTML = html;
+  $('#modalWrap').classList.add('on');
+}
+function closeModal(){ $('#modalWrap').classList.remove('on'); }
+function confirmBox(title, desc, onOk){
+  openModal(`<div class="m-head"><div class="modal-head-title"><div class="m-title">${esc(title)}</div>
+      <div class="m-sub">${esc(desc || '')}</div></div><button class="close" data-close>✕</button></div>
+    <div class="m-foot"><button class="btn" data-close>取消</button>
+      <button class="btn danger" id="confirmOk">确认</button></div>`, 'sm');
+  $('#confirmOk').onclick = () => { closeModal(); onOk(); };
+  $$('[data-close]').forEach(b => b.onclick = closeModal);
+}
+
+/* ===================== 学生详情 ===================== */
+async function openDetail(studentId){
+  const st = S.scores.find(s => s.id === studentId) || S.students.find(s => s.id === studentId);
+  if (!st) return;
+  S.detail.id = studentId;
+  S.detail.termId = S.term.id;
+  const canEdit = ROLE_RANK[S.me.role] >= 3;
+
+  const build = async () => {
+    const termId = S.detail.termId;
+    const termName = (S.terms.find(t => t.id === termId) || {}).name || '学期';
+    const d = await request('GET', '/records?student=' + studentId + '&term=' + termId);
+    const recs = d.records || [];
+    const plus = recs.filter(r => r.delta > 0).reduce((a, r) => a + r.delta, 0);
+    const minus = recs.filter(r => r.delta < 0).reduce((a, r) => a + r.delta, 0);
+    const initial = Number(S.settings.initial_score || 100);
+    const score = initial + recs.reduce((a, r) => a + r.delta, 0);
+    const cats = S.categories.slice().sort((a, b) => a.sort_no - b.sort_no);
+    const colors = { '考勤': '#ef8a80', '作业': '#f2b25d', '纪律': '#8aa6f2', '其他': '#8fcdb0' };
+    const totalAbs = recs.reduce((a, r) => a + Math.abs(r.delta), 0) || 1;
+
+    const termTabs = [S.term].concat(S.terms.filter(t => !S.term || t.id !== S.term.id))
+      .filter(Boolean).slice(0, 4).map(t =>
+        `<button data-term="${t.id}" class="${t.id === termId ? 'on' : ''}">${esc(t.name)}</button>`).join('');
+
+    openModal(`
+      <div class="m-head">
+        <div class="m-avatar" style="background:${avatarStyle(st.name)}">${esc(st.name.slice(0,1))}</div>
+        <div class="m-who">
+          <span class="n">${esc(st.name)}${st.cadre ? `<span class="tag admin">${esc(st.cadre)}</span>` : ''}</span>
+          <span class="s num">${st.no} · ${st.gender || '—'} · ${st.birth || '生日未填'}</span>
+        </div>
+        <div class="m-score"><span class="v num" style="color:${scoreColor(score)}">${score}</span><span class="l">${esc(termName)}积分</span></div>
+        <button class="close" data-close>✕</button>
+      </div>
+      <div class="m-tabs">${termTabs}</div>
+      <div class="m-body">
+        <div class="sumline">
+          <div class="sumcell"><span class="k">加分合计</span><span class="v up num">+${plus}</span></div>
+          <div class="sumcell"><span class="k">减分合计</span><span class="v down num">${minus}</span></div>
+          <div class="sumcell"><span class="k">记录条数</span><span class="v num">${recs.length}</span></div>
+        </div>
+        <div class="mixrow">${cats.map(c => {
+          const v = recs.filter(r => r.item_cat === c.name).reduce((a, r) => a + Math.abs(r.delta), 0);
+          return `<i style="width:${v / totalAbs * 100}%;background:${colors[c.name] || '#ccd'}"></i>`;
+        }).join('')}</div>
+        <div class="tl">${recs.length ? recs.map(r => {
+          const up = r.delta > 0;
+          const evi = r.media_key ? `<a class="tl-evi link" href="${r.media_key.startsWith('data:') ? r.media_key : '/api/file/' + encodeURIComponent(r.media_key)}" target="_blank" rel="noopener">佐证图片</a>` : '';
+          return `<div class="tl-item">
+            <span class="tl-dot ${up ? 'up' : 'down'}"></span>
+            <div class="tl-main">
+              <div class="tl-top"><span class="tl-name">${esc(r.item_name)}</span>
+                <span class="tl-delta num ${up ? 'up' : 'down'}">${sign(r.delta)}</span></div>
+              <div class="tl-sub"><span class="num">${r.occur_date}</span><span>${esc(r.item_cat || '')}</span>
+                <span>录入：${esc(r.recorder_name || '')}</span>${evi}
+                ${canEdit ? `<button class="btn sm" data-void="${r.id}" style="height:22px;padding:0 7px">作废</button>` : ''}</div>
+              ${r.remark ? `<div class="tl-remark">${esc(r.remark)}</div>` : ''}
+            </div></div>`;
+        }).join('') : '<div class="empty">该学期暂无加减分记录</div>'}</div>
+      </div>
+      <div class="m-foot"><button class="btn" data-close>关闭</button>
+        ${ROLE_RANK[S.me.role] >= 2 ? `<button class="btn primary" id="detailAdd" style="flex:0 0 auto;width:auto;padding:0 18px">为该生记一笔</button>` : ''}</div>`);
+
+    $$('[data-close]').forEach(b => b.onclick = closeModal);
+    $$('#modalBox .m-tabs button').forEach(b => b.onclick = () => { S.detail.termId = Number(b.dataset.term); build(); });
+    const add = $('#detailAdd');
+    if (add) add.onclick = () => { closeModal(); openDrawer(studentId); };
+    $$('[data-void]').forEach(b => b.onclick = () => {
+      confirmBox('作废这条记录？', '作废后该分数不再计入，操作会记入审计日志。', async () => {
+        try { await request('POST', '/records/' + b.dataset.void + '/void', { reason: '教师作废' });
+          await loadScores(); build(); if (S.route === 'home') renderHome(); toast('已作废');
+        } catch(e){ toast(e.message, true); }
+      });
+    });
+  };
+  await build();
+}
+
+/* ===================== 快速录入 ===================== */
+function openDrawer(studentId, dir){
+  const dirWant = dir || 'any';
+  const pref = ['考勤', '纪律', '其他', '作业'].find(cn => {
+    const c = S.categories.find(x => x.name === cn);
+    return c && S.items.some(i => i.active && i.category_id === c.id &&
+      (dirWant === 'any' || (dirWant === 'add' ? i.direction === 'add' : i.direction === 'sub')));
+  }) || '考勤';
+  S.entry = { students: studentId ? [studentId] : [], cat: pref,
+    item: null, value: null, tier: null, qty: 1, file: null, mediaKey: '', dir: dirWant };
+  $('#doubleChk').checked = true;
+  $('#recDate').value = todayStr();
+  $('#recRemark').value = '';
+  $('#fileInput').value = '';
+  $('#thumb').classList.remove('on');
+  $('#thumb').style.backgroundImage = '';
+  $('#upTitle').textContent = '上传照片作为佐证';
+  $('#upSub').textContent = S.hasBucket ? '支持 jpg / png，单张不超过 5 MB' : '当前未配置图片存储，可改用文字说明';
+  $('#submitBtn').disabled = true;
+  renderDrawerStudents();
+  renderDrawerCats();
+  renderDrawerItems();
+  $('#overlay').classList.add('on');
+  $('#drawer').classList.add('on');
+}
+function closeDrawer(){
+  $('#drawer').classList.remove('on');
+  $('#overlay').classList.remove('on');
+}
+function renderDrawerStudents(){
+  const list = S.scores;
+  const allOn = S.entry.students.length === list.length && list.length > 0;
+  $('#stuPicker').innerHTML =
+    `<button class="stu-chip all ${allOn ? 'on' : ''}" data-all="1">全班（${list.length}人）</button>` +
+    list.map(s => `<button class="stu-chip ${S.entry.students.includes(s.id) ? 'on' : ''}" data-sid="${s.id}">${esc(s.name)}</button>`).join('');
+  $$('#stuPicker .stu-chip').forEach(b => b.onclick = () => {
+    if (b.dataset.all){
+      S.entry.students = allOn ? [] : list.map(s => s.id);
+    } else {
+      const id = Number(b.dataset.sid);
+      S.entry.students = S.entry.students.includes(id) ? S.entry.students.filter(x => x !== id) : S.entry.students.concat(id);
+    }
+    renderDrawerStudents();
+  });
+  const hint = $('#stuHint');
+  hint.textContent = S.entry.students.length ? `已选 ${S.entry.students.length} 人` : '未选择';
+  updateDrawerState();
+}
+function renderDrawerCats(){
+  $('#catTabs').innerHTML = S.categories.map(c =>
+    `<button class="${S.entry.cat === c.name ? 'on' : ''}" data-cat="${esc(c.name)}">${esc(c.name)}</button>`).join('');
+  $$('#catTabs button').forEach(b => b.onclick = () => { S.entry.cat = b.dataset.cat; S.entry.item = null; renderDrawerCats(); renderDrawerItems(); });
+}
+function itemValText(it){
+  if (it.value_type === 'range') return `${it.min_score}~${it.max_score}`;
+  if (it.value_type === 'tier') return '按等级';
+  return sign(it.score);
+}
+function renderDrawerItems(){
+  const dir = S.entry.dir;
+  const list = S.items.filter(i => i.active && i.category_id === (S.categories.find(c => c.name === S.entry.cat) || {}).id)
+    .filter(i => dir === 'any' ? true : (dir === 'add' ? i.direction === 'add' : i.direction === 'sub'));
+  $('#itemList').innerHTML = list.map(it =>
+    `<button class="item ${it.direction === 'add' ? 'up' : 'down'} ${S.entry.item && S.entry.item.id === it.id ? 'on' : ''}" data-iid="${it.id}">
+      <span class="i-name">${esc(it.name)}</span>
+      <span class="i-val">${itemValText(it)}${it.unit ? ' / ' + esc(it.unit) : ''}</span>
+    </button>`).join('') || '<div class="empty" style="padding:14px 0">该分类暂无可录入项目</div>';
+
+  $$('#itemList .item').forEach(b => b.onclick = () => {
+    const it = S.items.find(i => i.id === Number(b.dataset.iid));
+    S.entry.item = it;
+    S.entry.qty = 1;
+    if (it.value_type === 'range'){
+      const canSet = S.me && (S.me.canEditScore || S.me.role === 'admin');
+      S.entry.value = it.default_score ?? it.min_score;
+      $('#rangeInput').min = it.min_score;
+      $('#rangeInput').max = it.max_score;
+      $('#rangeInput').value = S.entry.value;
+      $('#rangeInput').disabled = !canSet;
+      $('#rangeLock').classList.toggle('hide', canSet);
+    }
+    if (it.value_type === 'tier'){
+      const tiers = JSON.parse(it.tiers || '[]');
+      S.entry.tier = tiers[0] ? tiers[0].value : null;
+      $('#tierSelect').innerHTML = tiers.map(t => `<option value="${t.value}">${esc(t.label)}（${sign(t.value)}）</option>`).join('');
+    }
+    $('#qtyInput').value = 1;
+    renderDrawerItems();
+    $('#rangeBox').classList.toggle('hide', it.value_type !== 'range');
+    $('#tierBox').classList.toggle('hide', it.value_type !== 'tier');
+    $('#qtyBox').classList.toggle('hide', !it.unit);
+    $('#qtyUnit').textContent = it.unit ? `按${it.unit}累计，分数 × 数量` : '';
+    if (it.value_type === 'range') $('#rangeVal').textContent = sign(S.entry.value);
+    updateDrawerState();
+  });
+}
+function updateDrawerState(){
+  const it = S.entry.item;
+  const hasCadre = S.entry.students.some(id => {
+    const s = S.scores.find(x => x.id === id); return s && s.cadre;
+  });
+  $('#doubleTip').classList.toggle('on', !!(it && it.direction === 'sub' && hasCadre && S.entry.students.length));
+  $('#submitBtn').disabled = !(it && S.entry.students.length);
+}
+
+async function submitEntry(){
+  const it = S.entry.item;
+  const ids = S.entry.students;
+  if (!it || !ids.length) return;
+  const date = $('#recDate').value || todayStr();
+  const remark = $('#recRemark').value.trim();
+  if (it.evidence_required && !S.entry.mediaKey && !remark){
+    toast('该项目要求佐证材料，请填写事由或上传图片', true); return;
+  }
+  if (it.max_students && ids.length > it.max_students){
+    toast(`该项目单次最多 ${it.max_students} 人，当前选了 ${ids.length} 人`, true); return;
+  }
+  if (it.group_only && ids.length < Math.ceil(S.scores.length / 2)){
+    if (!confirm('这是集体项目（全员加分），当前只选了 ' + ids.length + ' 人。仍要提交吗？')) return;
+  }
+  $('#submitBtn').disabled = true;
+  try {
+    let mediaKey = S.entry.mediaKey;
+    if (S.entry.file && !mediaKey){
+      const up = await uploadFile(S.entry.file);
+      mediaKey = up.key;
+    }
+    const payload = {
+      termId: S.term.id,
+      applyCadreMultiplier: $('#doubleChk').checked,
+      records: ids.map(id => ({
+        studentId: id, itemId: it.id, occurDate: date, quantity: Number($('#qtyInput').value) || 1,
+        value: it.value_type === 'range' ? S.entry.value : undefined,
+        tierValue: it.value_type === 'tier' ? Number($('#tierSelect').value || S.entry.tier) : undefined,
+        remark, evidenceText: remark ? '' : '', mediaKey
+      }))
+    };
+    const r = await request('POST', '/records', payload);
+    await loadScores();
+    closeDrawer();
+    if (S.route === 'home') renderHome();
+    toast(`已记录 · ${r.count || ids.length} 名学生 · ${it.name} ${itemValText(it)}`);
+  } catch(e){
+    toast(e.message, true);
+    $('#submitBtn').disabled = false;
+  }
+}
+/* ===================== 学生表单 ===================== */
+const CADRE_OPTIONS = ['', '班长', '副班长', '学习委员', '纪律委员', '生活委员', '体育委员', '宣传委员', '课代表', '小组长', '寝室长'];
+function openStudentForm(id){
+  const st = id ? S.students.find(s => s.id === id) : null;
+  openModal(`
+    <div class="m-head"><div class="modal-head-title">
+      <div class="m-title">${st ? '编辑学生' : '新增学生'}</div>
+      <div class="m-sub">学号唯一，可作为导入导出的主键</div></div>
+      <button class="close" data-close>✕</button></div>
+    <div class="m-body">
+      <div class="grid2">
+        <div class="field"><div class="f-label">学号</div><input class="input" id="fNo" value="${esc(st ? st.no : '')}" placeholder="20260001" /></div>
+        <div class="field"><div class="f-label">姓名</div><input class="input" id="fName" value="${esc(st ? st.name : '')}" /></div>
+        <div class="field"><div class="f-label">性别</div><select class="select" id="fGender">
+          <option value="">未填</option>
+          <option ${st && st.gender === '男' ? 'selected' : ''}>男</option>
+          <option ${st && st.gender === '女' ? 'selected' : ''}>女</option></select></div>
+        <div class="field"><div class="f-label">出生年月</div><input class="input" id="fBirth" type="month" value="${esc(st ? st.birth : '')}" /></div>
+        <div class="field"><div class="f-label">入学日期</div><input class="input" id="fEnroll" type="date" value="${esc(st ? st.enroll_date : '')}" /></div>
+        <div class="field"><div class="f-label">身份</div><select class="select" id="fCadre">
+          ${CADRE_OPTIONS.map(c => `<option value="${c}" ${st && st.cadre === c ? 'selected' : ''}>${c || '普通学生'}</option>`).join('')}
+        </select></div>
+        <div class="field"><div class="f-label">状态</div><select class="select" id="fStatus">
+          ${['在读', '转出', '休学'].map(x => `<option ${st && st.status === x ? 'selected' : ''}>${x}</option>`).join('')}
+        </select></div>
+        <div class="field"><div class="f-label">备注</div><input class="input" id="fNote" value="${esc(st ? st.note : '')}" /></div>
+      </div>
+      <div class="err" id="formErr"></div>
+    </div>
+    <div class="m-foot"><button class="btn" data-close>取消</button>
+      <button class="btn primary" id="fSave">保存</button></div>`);
+  $$('[data-close]').forEach(b => b.onclick = closeModal);
+  $('#fSave').onclick = async () => {
+    const body = { no: $('#fNo').value.trim(), name: $('#fName').value.trim(), gender: $('#fGender').value,
+      birth: $('#fBirth').value, enrollDate: $('#fEnroll').value, cadre: $('#fCadre').value,
+      status: $('#fStatus').value, note: $('#fNote').value.trim() };
+    if (!body.no || !body.name){ $('#formErr').textContent = '学号与姓名必填'; return; }
+    try {
+      if (st) await request('PATCH', '/students/' + st.id, body);
+      else await request('POST', '/students', body);
+      closeModal(); toast('已保存'); await loadScores();
+      if (S.route === 'roster') renderRoster(); else renderHome();
+    } catch(e){ $('#formErr').textContent = e.message; }
+  };
+}
+
+/* ===================== 项目表单 ===================== */
+function openItemForm(id){
+  const it = id ? S.items.find(i => i.id === id) : null;
+  const canScore = !!(S.me && (S.me.canEditScore || S.me.role === 'admin'));
+  const lock = canScore ? '' : 'disabled';
+  const catOptions = S.categories.map(c => `<option value="${c.id}" ${it && it.category_id === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
+  openModal(`
+    <div class="m-head"><div class="modal-head-title">
+      <div class="m-title">${it ? '编辑考核项目' : '新增考核项目'}</div>
+      <div class="m-sub">已录入的历史记录按当时分值快照计算，不受本次修改影响</div></div>
+      <button class="close" data-close>✕</button></div>
+    <div class="m-body">
+      <div class="grid2">
+        <div class="field"><div class="f-label">项目名称</div><input class="input" id="iName" value="${esc(it ? it.name : '')}" /></div>
+        <div class="field"><div class="f-label">所属大类</div><select class="select" id="iCat">${catOptions}</select></div>
+        <div class="field"><div class="f-label">子分组<span class="hint">如：清洁卫生</span></div><input class="input" id="iGroup" value="${esc(it ? it.group_name : '')}" /></div>
+        <div class="field"><div class="f-label">方向</div><select class="select" id="iDir">
+          <option value="add" ${it && it.direction === 'add' ? 'selected' : ''}>加分</option>
+          <option value="sub" ${it && it.direction === 'sub' ? 'selected' : ''}>减分</option></select></div>
+        <div class="field"><div class="f-label">分值类型${canScore ? '' : '<span class="lock">🔒 需「可修改分值」权限</span>'}</div>
+          <select class="select" id="iType" ${lock}>
+            <option value="fixed" ${it && it.value_type === 'fixed' ? 'selected' : ''}>固定分值</option>
+            <option value="range" ${it && it.value_type === 'range' ? 'selected' : ''}>区间取值</option>
+            <option value="tier" ${it && it.value_type === 'tier' ? 'selected' : ''}>按档位取值</option>
+          </select></div>
+        <div class="field"><div class="f-label">固定分值<span class="hint">减分填负数</span></div>
+          <input class="input" id="iScore" type="number" value="${it ? it.score : ''}" ${lock} /></div>
+      </div>
+      <div class="grid3" id="rangeFields">
+        <div class="field"><div class="f-label">区间下限</div><input class="input" id="iMin" type="number" value="${it && it.min_score != null ? it.min_score : ''}" ${lock} /></div>
+        <div class="field"><div class="f-label">区间上限</div><input class="input" id="iMax" type="number" value="${it && it.max_score != null ? it.max_score : ''}" ${lock} /></div>
+        <div class="field"><div class="f-label">默认值</div><input class="input" id="iDef" type="number" value="${it && it.default_score != null ? it.default_score : ''}" ${lock} /></div>
+      </div>
+      <div class="field hide" id="tierField"><div class="f-label">档位设置<span class="hint">每行一条：名称,分值</span></div>
+        <textarea class="textarea" id="iTiers" ${lock}>${it && it.tiers ? JSON.parse(it.tiers).map(t => t.label + ',' + t.value).join('\n') : '市级以上 一等奖,15\n市级以上 二等奖,10\n校级 一等奖,5'}</textarea></div>
+      <div class="grid3">
+        <div class="field"><div class="f-label">单位<span class="hint">次/节/门次</span></div><input class="input" id="iUnit" value="${esc(it ? it.unit : '')}" /></div>
+        <div class="field"><div class="f-label">责任岗位</div><input class="input" id="iOwner" value="${esc(it ? it.owner : '')}" /></div>
+        <div class="field"><div class="f-label">单次人数上限</div><input class="input" id="iMaxStu" type="number" value="${it && it.max_students ? it.max_students : ''}" /></div>
+      </div>
+      <div class="field"><div class="f-label">规则开关</div>
+        <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--ink2)">
+          <label><input type="checkbox" id="iEvi" ${it && it.evidence_required ? 'checked' : ''} /> 必须上传佐证</label>
+          <label><input type="checkbox" id="iDedup" ${it && it.dedupe ? 'checked' : ''} /> 同一学生本学期不可重复</label>
+          <label><input type="checkbox" id="iGroup" ${it && it.group_only ? 'checked' : ''} /> 仅限整组/全员录入</label>
+        </div>
+      </div>
+      <div class="err" id="formErr"></div>
+    </div>
+    <div class="m-foot"><button class="btn" data-close>取消</button>
+      <button class="btn primary" id="iSave">保存</button></div>`);
+
+  const sync = () => {
+    const t = $('#iType').value;
+    $('#rangeFields').classList.toggle('hide', t !== 'range');
+    $('#tierField').classList.toggle('hide', t !== 'tier');
+  };
+  $('#iType').onchange = sync; sync();
+  $$('[data-close]').forEach(b => b.onclick = closeModal);
+
+  $('#iSave').onclick = async () => {
+    const name = $('#iName').value.trim();
+    if (!name){ $('#formErr').textContent = '项目名称必填'; return; }
+    const type = $('#iType').value;
+    const body = {
+      name, categoryId: Number($('#iCat').value), groupName: $('#iGroup').value.trim(),
+      direction: $('#iDir').value, valueType: type,
+      score: Number($('#iScore').value) || 0,
+      minScore: type === 'range' ? Number($('#iMin').value) : null,
+      maxScore: type === 'range' ? Number($('#iMax').value) : null,
+      defaultScore: type === 'range' ? Number($('#iDef').value) : null,
+      tiers: type === 'tier' ? $('#iTiers').value.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+        const p = l.split(',');
+        return { label: p[0].trim(), value: Number(p[1]) || 0 };
+      }) : null,
+      unit: $('#iUnit').value.trim(), owner: $('#iOwner').value.trim(),
+      maxStudents: $('#iMaxStu').value ? Number($('#iMaxStu').value) : null,
+      evidenceRequired: $('#iEvi').checked, dedupe: $('#iDedup').checked, groupOnly: $('#iGroup').checked
+    };
+    if (!canScore && it){
+      ['score', 'valueType', 'minScore', 'maxScore', 'defaultScore', 'tiers'].forEach(k => delete body[k]);
+    }
+    try {
+      if (it) await request('PATCH', '/items/' + it.id, body);
+      else await request('POST', '/items', body);
+      closeModal(); toast('已保存');
+      await loadCore(); render();
+    } catch(e){ $('#formErr').textContent = e.message; }
+  };
+}
+
+/* ===================== 账号表单 ===================== */
+function openUserForm(id){
+  const u = id ? null : null;
+  const load = async () => {
+    let user = null;
+    if (id){
+      const d = await request('GET', '/users');
+      user = (d.users || []).find(x => x.id === id);
+    }
+    openModal(`
+      <div class="m-head"><div class="modal-head-title">
+        <div class="m-title">${user ? '编辑账号' : '新建子账号'}</div>
+        <div class="m-sub">${user ? '修改权限即时生效' : '主账号可为不同子账号分配权限'}</div></div>
+        <button class="close" data-close>✕</button></div>
+      <div class="m-body">
+        <div class="grid2">
+          <div class="field"><div class="f-label">登录账号</div>
+            <input class="input" id="uUser" value="${esc(user ? user.username : '')}" ${user ? 'disabled' : ''} placeholder="拼音，如 liu" /></div>
+          <div class="field"><div class="f-label">显示名称</div>
+            <input class="input" id="uName" value="${esc(user ? user.display_name : '')}" /></div>
+          <div class="field"><div class="f-label">权限等级</div>
+            <select class="select" id="uRole" ${user && user.role === 'admin' ? 'disabled' : ''}>
+              ${['edit', 'entry', 'read'].map(r => `<option value="${r}" ${user && user.role === r ? 'selected' : ''}>${ROLE_TEXT[r]}</option>`).join('')}
+              ${user && user.role === 'admin' ? '<option value="admin" selected>主账号</option>' : ''}
+            </select></div>
+          <div class="field"><div class="f-label">初始/重置密码<span class="hint">${user ? '留空则不修改' : '至少 6 位'}</span></div>
+            <input class="input" id="uPwd" type="text" placeholder="${user ? '不修改请留空' : '至少 6 位'}" /></div>
+        </div>
+        <div class="field"><div class="f-label">附加权限</div>
+          <label style="font-size:12.5px;color:var(--ink2)">
+            <input type="checkbox" id="uCanScore" ${user && user.canEditScore ? 'checked' : ''} /> 允许修改考核项目分值（须同时具备「可修改」权限才生效）</label>
+        </div>
+        <div class="hintbox">只读：仅查看；录入：可新增记录；可修改：可修改/作废记录、编辑名册与项目。</div>
+        <div class="err" id="formErr"></div>
+      </div>
+      <div class="m-foot"><button class="btn" data-close>取消</button>
+        <button class="btn primary" id="uSave">保存</button></div>`);
+    $$('[data-close]').forEach(b => b.onclick = closeModal);
+    $('#uSave').onclick = async () => {
+      const body = { displayName: $('#uName').value.trim(), role: $('#uRole').value,
+        canEditScore: $('#uCanScore').checked, password: $('#uPwd').value || undefined };
+      try {
+        if (user) await request('PATCH', '/users/' + user.id, body);
+        else {
+          if (!$('#uUser').value.trim() || !$('#uPwd').value){ $('#formErr').textContent = '账号与密码必填'; return; }
+          await request('POST', '/users', { ...body, username: $('#uUser').value.trim() });
+        }
+        closeModal(); toast('已保存'); renderUsers();
+      } catch(e){ $('#formErr').textContent = e.message; }
+    };
+  };
+  load();
+}
+
+/* ===================== 批量导入 ===================== */
+function parseCSV(text){
+  const rows = [];
+  let row = [], cur = '', inQ = false;
+  text.replace(/\ufeff/g, '').split('').forEach(ch => {
+    if (inQ){
+      if (ch === '"') inQ = false; else cur += ch;
+    } else if (ch === '"') inQ = true;
+    else if (ch === ',') { row.push(cur); cur = ''; }
+    else if (ch === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; }
+    else if (ch !== '\r') cur += ch;
+  });
+  if (cur !== '' || row.length){ row.push(cur); rows.push(row); }
+  return rows.filter(r => r.some(c => String(c).trim() !== ''));
+}
+function openImport(){
+  const input = document.createElement('input');
+  input.type = 'file'; input.accept = '.csv,text/csv';
+  input.onchange = () => {
+    const f = input.files[0]; if (!f) return;
+    const fr = new FileReader();
+    fr.onload = () => {
+      const rows = parseCSV(String(fr.result));
+      if (!rows.length){ toast('文件为空', true); return; }
+      const header = rows[0].map(h => h.trim());
+      const idx = { no: header.findIndex(h => h.includes('学号')), name: header.findIndex(h => h === '姓名'),
+        gender: header.findIndex(h => h.includes('性别')), birth: header.findIndex(h => h.includes('出生')),
+        enroll: header.findIndex(h => h.includes('入学')), status: header.findIndex(h => h.includes('状态')),
+        cadre: header.findIndex(h => h.includes('身份')), note: header.findIndex(h => h.includes('备注')) };
+      if (idx.no < 0 || idx.name < 0){ toast('缺少「学号」或「姓名」列，请使用模板', true); return; }
+      const data = rows.slice(1).map(r => ({
+        no: (r[idx.no] || '').trim(), name: (r[idx.name] || '').trim(),
+        gender: idx.gender >= 0 ? (r[idx.gender] || '').trim() : '',
+        birth: idx.birth >= 0 ? (r[idx.birth] || '').trim() : '',
+        enrollDate: idx.enroll >= 0 ? (r[idx.enroll] || '').trim() : '',
+        status: idx.status >= 0 ? (r[idx.status] || '').trim() : '在读',
+        cadre: idx.cadre >= 0 ? (r[idx.cadre] || '').trim() : '',
+        note: idx.note >= 0 ? (r[idx.note] || '').trim() : ''
+      }));
+      const bad = data.filter(d => !d.no || !d.name);
+      const dup = data.filter(d => S.students.some(s => s.no === d.no));
+      const valid = data.filter(d => d.no && d.name && !S.students.some(s => s.no === d.no));
+
+      openModal(`
+        <div class="m-head"><div class="modal-head-title"><div class="m-title">导入预览</div>
+          <div class="m-sub">共 ${data.length} 行 · 可导入 ${valid.length} 行${bad.length ? ' · 缺学号/姓名 ' + bad.length : ''}${dup.length ? ' · 学号重复 ' + dup.length : ''}</div></div>
+          <button class="close" data-close>✕</button></div>
+        <div class="m-body">
+          <div class="hintbox" style="margin-bottom:10px">重复学号将自动跳过，不会覆盖已有学生。出生年月建议 YYYY-MM 格式。</div>
+          <div class="tbl-wrap" style="max-height:320px;overflow:auto"><table class="tbl" style="min-width:480px">
+            <thead><tr><th>学号</th><th>姓名</th><th>性别</th><th>出生</th><th>身份</th></tr></thead>
+            <tbody>${data.slice(0, 40).map(d => `<tr ${!d.no || !d.name || S.students.some(s => s.no === d.no) ? 'style="opacity:.45"' : ''}>
+              <td class="num">${esc(d.no || '—')}</td><td>${esc(d.name || '—')}</td><td>${esc(d.gender)}</td>
+              <td class="num">${esc(d.birth)}</td><td>${esc(d.cadre)}</td></tr>`).join('')}</tbody>
+          </table></div>
+        </div>
+        <div class="m-foot"><button class="btn" data-close>取消</button>
+          <button class="btn primary" id="doImport" ${valid.length ? '' : 'disabled'}>导入 ${valid.length} 名学生</button></div>`);
+      $$('[data-close]').forEach(b => b.onclick = closeModal);
+      $('#doImport').onclick = async () => {
+        try {
+          const r = await request('POST', '/students/import', { rows: valid });
+          closeModal(); toast(`导入完成：${r.imported} 条${dup.length ? '，重复学号跳过 ' + dup.length + ' 条' : ''}`); renderRoster();
+        } catch(e){ toast(e.message, true); }
+      };
+    };
+    fr.readAsText(f, 'utf-8');
+  };
+  input.click();
+}
+
+/* ===================== 本月小结 ===================== */
+async function openMonthReport(){
+  const fmt = d => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  const monthNow = (() => { const d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1); })();
+  let mode = 'month', month = monthNow;
+
+  const build = async () => {
+    const d = await request('GET', '/records?term=' + S.term.id);
+    let recs, rangeText, unitText;
+    if (mode === 'week'){
+      const s = new Date(); s.setDate(s.getDate() - ((s.getDay() + 6) % 7));
+      const e = new Date(s); e.setDate(s.getDate() + 6);
+      const a = fmt(s), b = fmt(e);
+      recs = (d.records || []).filter(r => r.occur_date >= a && r.occur_date <= b);
+      rangeText = a + ' ~ ' + b; unitText = '本周';
+    } else {
+      recs = (d.records || []).filter(r => (r.occur_date || '').startsWith(month));
+      rangeText = month; unitText = '本月';
+    }
+    const map = {};
+    recs.forEach(r => {
+      map[r.student_id] = map[r.student_id] || { plus: 0, minus: 0, cnt: 0 };
+      if (r.delta > 0) map[r.student_id].plus += r.delta; else map[r.student_id].minus += r.delta;
+      map[r.student_id].cnt++;
+    });
+    const rows = S.scores.map(s => ({ ...s, mPlus: (map[s.id] || {}).plus || 0, mMinus: (map[s.id] || {}).minus || 0,
+      mCnt: (map[s.id] || {}).cnt || 0 }))
+      .sort((a, b) => (b.mPlus + b.mMinus) - (a.mPlus + a.mMinus));
+    const totalPlus = rows.reduce((a, r) => a + r.mPlus, 0);
+    const totalMinus = rows.reduce((a, r) => a + r.mMinus, 0);
+
+    openModal(`
+      <div class="m-head"><div class="modal-head-title"><div class="m-title">${unitText}小结</div>
+        <div class="m-sub">${rangeText} · 加分 ${totalPlus} 分 · 减分 ${totalMinus} 分 · 记录 ${recs.length} 条</div></div>
+        <button class="close" data-close>✕</button></div>
+      <div class="m-body">
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
+          <div class="seg">
+            <button id="rpWeek" class="${mode === 'week' ? 'on' : ''}">本周</button>
+            <button id="rpMonth" class="${mode === 'month' ? 'on' : ''}">本月</button>
+          </div>
+          ${mode === 'month' ? `<input class="input" type="month" id="reportMonth" value="${month}" style="width:170px" />` : ''}
+          <button class="btn" id="reportExport">导出${unitText}小结</button>
+        </div>
+        <div class="tbl-wrap" style="max-height:400px;overflow:auto"><table class="tbl" style="min-width:520px">
+          <thead><tr><th>姓名</th><th>${unitText}加分</th><th>${unitText}减分</th><th>${unitText}净增</th><th>记录</th><th>学期累计</th><th>${unitText}净增排名</th></tr></thead>
+          <tbody>${rows.map((r, i) => `<tr>
+            <td><b>${esc(r.name)}</b></td>
+            <td class="num" style="color:var(--green)">+${r.mPlus}</td>
+            <td class="num" style="color:var(--red)">${r.mMinus}</td>
+            <td class="num" style="font-weight:600">${sign(r.mPlus + r.mMinus)}</td>
+            <td class="num">${r.mCnt}</td>
+            <td class="num" style="font-weight:700;color:${scoreColor(r.score)}">${r.score}</td>
+            <td class="num" style="color:var(--ink3)">${i + 1}</td></tr>`).join('')}</tbody>
+        </table></div>
+      </div>
+      <div class="m-foot"><button class="btn" data-close>关闭</button></div>`);
+    $$('[data-close]').forEach(b => b.onclick = closeModal);
+    $('#rpWeek').onclick = () => { mode = 'week'; build(); };
+    $('#rpMonth').onclick = () => { mode = 'month'; build(); };
+    if ($('#reportMonth')) $('#reportMonth').onchange = e => { month = e.target.value; build(); };
+    $('#reportExport').onclick = () => {
+      const csv = [`姓名,学号,${unitText}加分,${unitText}减分,${unitText}净增,记录数,学期累计积分,${unitText}净增排名`]
+        .concat(rows.map((r, i) => [r.name, r.no, r.mPlus, r.mMinus, r.mPlus + r.mMinus, r.mCnt, r.score, i + 1].map(csvCell).join(','))).join('\n');
+      download(unitText + '小结_' + rangeText.replace(/ ~ /g, '_') + '.csv', csv);
+    };
+  };
+  await build();
+}
+
+/* ===================== 全局事件与启动 ===================== */
+$$('[data-close="drawer"]').forEach(b => b.onclick = closeDrawer);
+$('#overlay').onclick = closeDrawer;
+$$('[data-close="modal"]').forEach(b => b.onclick = closeModal);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape'){ closeDrawer(); closeModal(); }
+});
+$('#fabEntry').onclick = () => openDrawer();
+$('#submitBtn').onclick = submitEntry;
+$('#upBtn').onclick = () => $('#fileInput').click();
+$('#fileInput').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  S.entry.file = f; S.entry.mediaKey = '';
+  $('#thumb').style.backgroundImage = 'url("' + URL.createObjectURL(f) + '")';
+  $('#thumb').classList.add('on');
+  $('#upTitle').textContent = f.name;
+  $('#upSub').textContent = (f.size / 1024).toFixed(0) + ' KB · 提交时上传';
+};
+$('#rangeInput').oninput = e => {
+  S.entry.value = Number(e.target.value);
+  $('#rangeVal').textContent = sign(S.entry.value);
+};
+$('#doubleChk').onchange = updateDrawerState;
+
+boot();
+</script>
+</body>
+</html>
