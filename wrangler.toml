@@ -1,0 +1,19 @@
+# Cloudflare Pages 项目配置
+# 部署前请把 database_id / bucket_name 换成你自己的资源
+
+name = "class-manager"
+compatibility_date = "2025-10-01"
+pages_build_output_dir = "."
+
+# D1 数据库绑定：Pages Functions 里通过 env.DB 访问
+[[d1_databases]]
+binding = "DB"
+database_name = "class-manager-db"
+database_id = "请替换为 wrangler d1 create 返回的 database_id"
+
+# R2 存储桶绑定：存佐证图片，通过 env.BUCKET 访问
+# 不绑定也能用，前端会自动降级为「文字佐证」
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "class-evidence"
+#（注：内容由AI生成）
