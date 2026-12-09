@@ -1,0 +1,11 @@
+# 不要把源码、配置、脚本当成静态文件发布出去
+functions
+worker.js
+wrangler.toml
+schema.sql
+schema-english.sql
+README.md
+*.png
+*.md
+.wrangler
+.git
