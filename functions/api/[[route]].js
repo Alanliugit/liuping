@@ -29,7 +29,7 @@ async function sha256(text) {
 async function pbkdf2(password, saltHex) {
   const salt = Uint8Array.from(saltHex.match(/.{2}/g).map(h => parseInt(h, 16)));
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 120000, hash: 'SHA-256' }, key, 256);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' }, key, 256);
   return hex(new Uint8Array(bits));
 }
 function parseCookies(header) {
