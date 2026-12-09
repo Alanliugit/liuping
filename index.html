@@ -1064,11 +1064,19 @@ function renderSetup(){
     const password = $('#setupPwd').value;
     if (!username || password.length < 6){ $('#setupErr').textContent = '账号必填，密码至少 6 位'; return; }
     $('#setupBtn').disabled = true;
+    $('#setupErr').textContent = '';
     try {
-      await fetch('/api/setup', { method: 'POST', headers: { 'content-type': 'application/json' },
+      const res = await fetch('/api/setup', { method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ username, password, displayName: $('#setupName').value.trim() || '主账号' }) });
+      let j = null;
+      try { j = await res.json(); } catch(e){}
+      if (!res.ok || !j || !j.ok){
+        const msg = (j && (j.error || j.message)) || (res.status === 404 ? '接口不存在，后端没部署成功' : 'HTTP ' + res.status);
+        if (/已初始化|already/i.test(msg)) { location.reload(); return; }
+        throw new Error(msg);
+      }
       await fetch('/api/settings', { method: 'PATCH', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ class_name: $('#setupClass').value.trim() || '我的班级' }) });
+        body: JSON.stringify({ class_name: $('#setupClass').value.trim() || '我的班级' }) }).catch(()=>{});
       location.reload();
     } catch(e){ $('#setupErr').textContent = '初始化失败：' + e.message; $('#setupBtn').disabled = false; }
   };
