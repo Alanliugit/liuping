@@ -1,0 +1,23 @@
+# Cloudflare Workers（新版 Git 构建 / wrangler deploy）配置
+# 部署前必须把 database_id、bucket_name 换成你真实创建的资源
+
+name = "liuping"                 # 与 Cloudflare 项目名保持一致
+main = "worker.js"
+compatibility_date = "2025-10-01"
+
+# 静态资源：仓库根目录就是网站，index.html 直接对外
+[assets]
+directory = "."
+binding = "ASSETS"
+
+# D1 数据库：变量名必须是 DB
+[[d1_databases]]
+binding = "DB"
+database_name = "class-manager-db"
+database_id = "请替换为 wrangler d1 create 返回的 database_id"
+
+# R2 对象存储：变量名必须是 BUCKET（不建可删掉这段，图片自动降级为文字佐证）
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "class-evidence"
+#（注：内容由AI生成）
