@@ -2634,6 +2634,8 @@ async function copyText(text){
   }
 }
 
+let plKw = '', plFilter = 'all';
+
 async function renderParentLinks(){
   const v = $('#view');
   v.innerHTML = '<div class="panel panel-pad" style="color:var(--ink3)">正在加载家长查询码…</div>';
@@ -2671,11 +2673,21 @@ async function renderParentLinks(){
         <br><b>安全：</b>链接里是一串随机码，只能查这一位学生；点“停用”后旧链接立即失效；“重新生成”会换新码，旧码同时作废。
       </div>
     </div>
+    <div class="toolbar" style="margin-bottom:10px">
+      <div class="search" style="flex:0 0 240px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="plSearch" placeholder="搜索姓名或学号" value="${esc(plKw)}" autocomplete="off" /></div>
+      <div class="chips">
+        <button class="chip ${plFilter === 'all' ? 'on' : ''}" data-plf="all">全部 ${links.length}</button>
+        <button class="chip ${plFilter === 'on' ? 'on' : ''}" data-plf="on">已开通 ${on}</button>
+        <button class="chip ${plFilter === 'off' ? 'on' : ''}" data-plf="off">未开通 ${off}</button>
+      </div>
+      <span class="hint" id="plCount" style="margin-left:auto"></span>
+    </div>
     <div class="panel"><div class="tbl-wrap"><table class="tbl tbl-pl">
       <thead><tr><th>学生</th><th>状态</th><th class="pl-hide">查询链接</th><th style="text-align:right">操作</th></tr></thead>
       <tbody>${links.map(x => {
         const on2 = x.token && x.active;
-        return `<tr>
+        return `<tr class="pl-row" data-name="${esc(x.name)}" data-no="${esc(x.no)}" data-on="${on2 ? 1 : 0}">
           <td><b>${esc(x.name)}</b><div class="hint num">${esc(x.no)}</div></td>
           <td>${on2 ? '<span class="tag up">已开通</span>' : '<span class="tag muted">未开通</span>'}</td>
           <td class="pl-hide">${on2 ? `<a href="${esc(parentLinkOf(x.token))}" target="_blank" rel="noopener" class="num" style="color:var(--brand);word-break:break-all;font-size:12px">?parent=${esc(x.token.slice(0, 10))}…</a>` : '<span class="hint">—</span>'}</td>
@@ -2686,9 +2698,33 @@ async function renderParentLinks(){
                    : `<button class="btn sm primary" data-gen="${x.student_id}">生成</button>`}
           </div></td>
         </tr>`;
-      }).join('')}</tbody>
+      }).join('')}
+      <tr id="plEmpty" style="display:none"><td colspan="4" style="padding:26px 0;text-align:center;color:var(--ink3)">没有匹配的学生，换个关键词试试</td></tr>
+      </tbody>
     </table></div></div>
     <div class="hint" style="margin-top:10px;line-height:1.8">提示：链接等同于“查询密码”，谁拿到都能看这位学生的数据，请只发给本人家长；学生转班或毕业可在学年结束时批量停用。</div>`;
+
+  const applyFilter = () => {
+    const kw = plKw.trim().toLowerCase();
+    let vis = 0;
+    $$('.pl-row').forEach(tr => {
+      const okKw = !kw || String(tr.dataset.name || '').toLowerCase().includes(kw) || String(tr.dataset.no || '').includes(kw);
+      const isOn = tr.dataset.on === '1';
+      const okSt = plFilter === 'all' || (plFilter === 'on' ? isOn : !isOn);
+      const show = okKw && okSt;
+      tr.style.display = show ? '' : 'none';
+      if (show) vis++;
+    });
+    $('#plEmpty').style.display = vis ? 'none' : '';
+    $('#plCount').textContent = `显示 ${vis} / ${links.length} 人`;
+  };
+  $('#plSearch').oninput = e => { plKw = e.target.value; applyFilter(); };
+  $$('[data-plf]').forEach(chip => chip.onclick = () => {
+    plFilter = chip.dataset.plf;
+    $$('[data-plf]').forEach(c => c.classList.toggle('on', c.dataset.plf === plFilter));
+    applyFilter();
+  });
+  applyFilter();
 
   const gen = async (studentId, force) => {
     try {
