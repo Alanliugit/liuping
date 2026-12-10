@@ -347,6 +347,7 @@ table.tbl{width:100%;border-collapse:collapse;min-width:560px;}
 
 @media (max-width:640px){
   .cmt-tbl{min-width:0 !important;}
+  .cmt-tbl .cell-actions{gap:4px;flex-wrap:nowrap;} .cmt-tbl .btn.sm{padding:0 7px;font-size:11.5px;}
   .cmt-no-m{display:none !important;}
 }
 
@@ -2100,6 +2101,8 @@ function buildCommentText(s, o, rank, total){
   return parts.join('');
 }
 
+let cmtKw = '';
+
 async function renderComments(){
   const v = $('#view');
   if (ROLE_RANK[S.me.role] < 3){ v.innerHTML = `<div class="panel"><div class="empty">只有「可修改」及以上账号能编辑评语</div></div>`; return; }
@@ -2132,27 +2135,37 @@ async function renderComments(){
       <div class="page-actions">
         <button class="btn" id="cmtCsv">导出 CSV</button>
         <button class="btn" id="cmtPrint">打印评语册</button>
-        <button class="btn" id="cmtRegenAll">重新生成全部</button>
-        <button class="btn primary" id="cmtGen">生成未写评语</button>
+        <button class="btn primary" id="cmtUpsert">生成 / 更新评语</button>
       </div></div>
-    <div class="panel"><div class="tbl-wrap"><table class="tbl cmt-tbl" style="min-width:720px">
-      <thead><tr><th style="width:56px">名次</th><th style="width:88px">姓名</th><th style="width:120px" class="cmt-no-m">学号</th>
-        <th style="width:70px">总分</th><th class="cmt-no-m">评语</th><th style="width:86px">状态</th><th style="width:76px">操作</th></tr></thead>
+    <div class="toolbar" style="margin-bottom:10px">
+      <div class="search" style="flex:0 0 240px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="cmtSearch" placeholder="搜索姓名或学号" value="${esc(cmtKw)}" autocomplete="off" /></div>
+      <span class="hint" id="cmtCount" style="margin-left:auto"></span>
+    </div>
+    <div class="panel"><div class="tbl-wrap"><table class="tbl cmt-tbl" style="min-width:780px">
+      <thead><tr><th style="width:56px" class="cmt-no-m">名次</th><th style="width:88px">姓名</th><th style="width:110px" class="cmt-no-m">学号</th>
+        <th style="width:64px">总分</th><th class="cmt-no-m">评语</th><th style="width:76px">状态</th><th style="width:158px;text-align:right">操作</th></tr></thead>
       <tbody>${ranked.map(s => { const c = map[s.id];
         const txt = c && c.content ? c.content : '';
-        return `<tr><td class="num" style="color:var(--ink3)">${rankOf[s.id]}</td>
+        return `<tr class="cmt-row" data-name="${esc(s.name)}" data-no="${esc(s.no)}"><td class="num cmt-no-m" style="color:var(--ink3)">${rankOf[s.id]}</td>
           <td><b>${esc(s.name)}</b></td><td class="num cmt-no-m" style="color:var(--ink2)">${esc(s.no)}</td>
           <td class="num" style="font-weight:700;color:${scoreColor(s.score)}">${s.score}</td>
-          <td class="cmt-no-m" style="color:${txt ? 'var(--ink2)' : 'var(--ink3)'};max-width:360px">${txt ? esc(txt.length > 52 ? txt.slice(0, 52) + '…' : txt) : '未填写'}</td>
+          <td class="cmt-no-m" style="color:${txt ? 'var(--ink2)' : 'var(--ink3)'};max-width:340px">${txt ? esc(txt.length > 52 ? txt.slice(0, 52) + '…' : txt) : '未填写'}</td>
           <td><span class="tag" style="${txt ? 'background:var(--green-soft);color:var(--green)' : 'background:var(--amber-soft);color:var(--amber)'}">${txt ? '已写' : '未写'}</span></td>
-          <td><button class="btn sm" data-cmt="${s.id}">${txt ? '编辑' : '生成'}</button></td></tr>`; }).join('')}</tbody>
+          <td><div class="cell-actions" style="justify-content:flex-end;flex-wrap:wrap">
+            <button class="btn sm" data-cmt="${s.id}">${!txt ? '生成' : (c && c.source === 'manual' ? '编辑' : '更新')}</button>
+            <button class="btn sm" data-cmt-print="${s.id}" ${txt ? '' : 'disabled title="先写评语再打印"'}>打印</button>
+          </div></td></tr>`; }).join('')}
+        <tr id="cmtEmpty" style="display:none"><td colspan="7" style="padding:26px 0;text-align:center;color:var(--ink3)">没有匹配的学生，换个关键词试试</td></tr>
+      </tbody>
     </table></div></div>
     <div class="hintbox" style="margin-top:12px">生成依据：本学期加分/扣分、扣分项目与类别次数、班干部身份、总分排名。
-      「生成未写」只补空白；学生后来又加分扣分了，用「重新生成全部」按最新数据刷新，人工改过的默认保留。</div>`;
+      点「生成 / 更新评语」会补写空白、按最新数据刷新自动评语，人工改过的默认保留（可在弹窗里勾选一起覆盖）；单人点行尾「生成 / 编辑」即可，改完能单独打印。</div>`;
 
   const openEditor = s => {
     const exist = map[s.id];
-    const draft = exist && exist.content ? exist.content : draftOf(s);
+    const keepManual = exist && exist.content && exist.source === 'manual';
+    const draft = keepManual ? exist.content : draftOf(s);
     openModal(`<div class="m-head"><div class="modal-head-title"><div class="m-title">${esc(s.name)} 的评语</div>
         <div class="m-sub">${esc(s.no)} · 学期总分 ${s.score} · 班级第 ${rankOf[s.id]} 名</div></div>
         <button class="close" data-close>✕</button></div>
@@ -2181,40 +2194,71 @@ async function renderComments(){
     if (s) openEditor(s);
   });
 
-  $('#cmtGen').onclick = async () => {
-    const todo = ranked.filter(s => !(map[s.id] && map[s.id].content));
-    if (!todo.length){ toast('所有学生都已有评语'); return; }
-    $('#cmtGen').disabled = true;
-    try {
-      const rows = todo.map(s => ({ student_id: s.id, content: draftOf(s), source: 'auto' }));
-      const r = await request('POST', '/comments/batch', { term_id: S.term.id, rows });
-      toast(`已生成 ${r.saved || rows.length} 条评语`);
-      renderComments();
-    } catch(e){ toast(e.message, true); $('#cmtGen').disabled = false; }
+  const applyCmtFilter = () => {
+    const kw = cmtKw.trim().toLowerCase();
+    let vis = 0;
+    $$('.cmt-row').forEach(tr => {
+      const show = !kw || String(tr.dataset.name || '').toLowerCase().includes(kw) || String(tr.dataset.no || '').includes(kw);
+      tr.style.display = show ? '' : 'none';
+      if (show) vis++;
+    });
+    $('#cmtEmpty').style.display = vis ? 'none' : '';
+    $('#cmtCount').textContent = `显示 ${vis} / ${total} 人`;
+  };
+  $('#cmtSearch').oninput = e => { cmtKw = e.target.value; applyCmtFilter(); };
+  applyCmtFilter();
+
+  const printOne = s => {
+    const c = map[s.id];
+    if (!c || !c.content) return toast('这位学生还没有评语，先写或生成再打印', true);
+    printDoc(`<div class="print-doc">
+      <div class="pd-head"><div class="pd-title">${esc(S.settings.class_name || '班级')} 学期评语</div>
+        <div class="pd-sub">${esc(termName)} · ${esc(s.name)}（${esc(s.no)}）</div></div>
+      <div class="pd-meta"><span>总分 ${s.score} 分 · 班级第 ${rankOf[s.id]} 名</span><span>打印时间：${printDateTime()}</span></div>
+      <div class="pd-cmt" style="margin-top:14px">
+        <div class="pd-cmt-t" style="min-height:150px">${esc(c.content)}</div></div>
+      <div class="pd-sign"><span>班主任：______________</span><span>日期：______年____月____日</span></div>
+    </div>`);
   };
 
-  $('#cmtRegenAll').onclick = () => {
-    const isManual = s => map[s.id] && map[s.id].source === 'manual' && map[s.id].content;
-    const keep = ranked.filter(isManual);
-    const autoList = ranked.filter(s => !isManual(s));
-    openModal(`<div class="m-head"><div class="modal-head-title"><div class="m-title">重新生成评语</div>
-        <div class="m-sub">${autoList.length} 条自动评语按最新数据刷新 · ${keep.length} 条人工修改默认保留</div></div>
+  $$('[data-cmt-print]').forEach(b => b.onclick = () => {
+    const s = ranked.find(x => x.id === Number(b.dataset.cmtPrint));
+    if (s) printOne(s);
+  });
+
+  $('#cmtUpsert').onclick = () => {
+    const blanks = ranked.filter(s => !(map[s.id] && map[s.id].content));
+    const autos = ranked.filter(s => map[s.id] && map[s.id].content && map[s.id].source !== 'manual');
+    const manuals = ranked.filter(s => map[s.id] && map[s.id].content && map[s.id].source === 'manual');
+    const base = blanks.concat(autos);
+    openModal(`<div class="m-head"><div class="modal-head-title"><div class="m-title">生成 / 更新评语</div>
+        <div class="m-sub">补写空白、按最新加减分刷新自动评语，人工改过的默认保留</div></div>
         <button class="close" data-close>✕</button></div>
-      <div class="m-body"><div class="hintbox">学生后来又加分、扣分了，用这里刷新后，分数、排名、加分与扣分项目都会更新为最新记录。人工改过的评语建议保留，避免把你的措辞覆盖掉。</div></div>
+      <div class="m-body">
+        <div class="kv-list">
+          <div class="kv"><span>还没写评语</span><b>${blanks.length} 人</b></div>
+          <div class="kv"><span>自动评语（会按最新数据刷新）</span><b>${autos.length} 人</b></div>
+          <div class="kv"><span>人工改过（默认保留）</span><b>${manuals.length} 人</b></div>
+        </div>
+        ${manuals.length ? `<label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-size:12.5px;color:var(--ink2);cursor:pointer">
+          <input type="checkbox" id="cmtForceManual" /> 连人工改过的也一起覆盖（会丢掉你改过的措辞）</label>` : ''}
+        <div class="hintbox" style="margin-top:10px">这次将处理 <b id="cmtWillCount">${base.length}</b> 人。生成依据：本学期加减分、扣分项目、班干部身份、总分排名。</div>
+      </div>
       <div class="m-foot"><button class="btn" data-close>取消</button>
-        <button class="btn danger" id="cmtForceAll">全部覆盖（含人工）</button>
-        <button class="btn primary" id="cmtAutoOnly">刷新自动 ${autoList.length} 条</button></div>`, 'sm');
+        <button class="btn primary" id="cmtDoUpsert">开始生成</button></div>`);
     $$('[data-close]').forEach(b => b.onclick = closeModal);
-    const run = async list => {
-      if (!list.length){ toast('没有需要刷新的评语'); return; }
+    const force = $('#cmtForceManual');
+    if (force) force.onchange = () => { $('#cmtWillCount').textContent = base.length + (force.checked ? manuals.length : 0); };
+    $('#cmtDoUpsert').onclick = async () => {
+      const list = base.concat(force && force.checked ? manuals : []);
+      if (!list.length){ closeModal(); toast('所有评语都已是人工版本，无需生成'); return; }
+      $('#cmtDoUpsert').disabled = true;
       try {
         const rows = list.map(s => ({ student_id: s.id, content: draftOf(s), source: 'auto' }));
         const r = await request('POST', '/comments/batch', { term_id: S.term.id, rows });
-        closeModal(); toast(`已刷新 ${r.saved || rows.length} 条评语`); renderComments();
-      } catch(e){ toast(e.message, true); }
+        closeModal(); toast(`已生成/更新 ${r.saved || rows.length} 条评语`); renderComments();
+      } catch(e){ toast(e.message, true); $('#cmtDoUpsert').disabled = false; }
     };
-    $('#cmtAutoOnly').onclick = () => run(autoList);
-    $('#cmtForceAll').onclick = () => run(ranked);
   };
 
   $('#cmtCsv').onclick = () => {
