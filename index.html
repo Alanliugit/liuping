@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
+<meta name="referrer" content="no-referrer" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="theme-color" content="#3f63f0" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%233f63f0'/%3E%3Ctext x='32' y='45' font-size='36' text-anchor='middle' fill='white' font-family='sans-serif'%3E%E7%8F%AD%3C/text%3E%3C/svg%3E" />
@@ -118,7 +119,9 @@ table.tbl{width:100%;border-collapse:collapse;min-width:560px;}
   padding:9px 12px;background:#fafbfe;border-radius:9px;line-height:1.7;}
 .kv b{white-space:nowrap;}
 .m-sec-t{font-size:12px;font-weight:650;color:var(--ink2);margin:10px 0 8px;}
-@media (max-width:720px){.tbl .svc-hide{display:none;} table.tbl.tbl-svc{min-width:0;} table.tbl.tbl-svc td,table.tbl.tbl-svc th{padding:9px 8px;}}
+@media (max-width:720px){.tbl .svc-hide{display:none;} table.tbl.tbl-svc{min-width:0;} table.tbl.tbl-svc td,table.tbl.tbl-svc th{padding:9px 8px;}
+  .tbl .pl-hide{display:none;} table.tbl.tbl-pl{min-width:0;} table.tbl.tbl-pl td,table.tbl.tbl-pl th{padding:9px 8px;}
+  .tbl-pl .cell-actions{gap:4px;} .tbl-pl .btn.sm{padding:0 9px;}}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:12px 16px;display:flex;flex-direction:column;gap:2px;}
 .s-label{font-size:12px;color:var(--ink2);}
 .s-value{font-size:26px;font-weight:650;line-height:1.25;letter-spacing:-.5px;}
@@ -376,6 +379,51 @@ table.tbl{width:100%;border-collapse:collapse;min-width:560px;}
   border-bottom:1px solid #bbb;padding-bottom:2pt;margin-bottom:3pt;}
 .print-doc .pd-cmt-h .meta{font-weight:400;color:#333;}
 .print-doc .pd-cmt-t{font-size:9.5pt;line-height:1.7;text-align:justify;}
+
+/* ===================== 家长查询页 ===================== */
+.pv{min-height:100vh;background:linear-gradient(180deg,#eef4ff 0,#f7f9ff 260px,#fff 620px);padding:18px 14px 48px;}
+.pv-in{max-width:680px;margin:0 auto;}
+.pv-top{display:flex;align-items:center;gap:10px;margin-bottom:14px;}
+.pv-logo{width:34px;height:34px;border-radius:10px;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;}
+.pv-cls{font-size:13px;color:var(--ink2);font-weight:600;}
+.pv-tag{font-size:11px;color:var(--ink3);}
+.pv-card{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 30px rgba(31,63,134,.06);padding:20px 18px;}
+.pv-who{display:flex;align-items:center;gap:12px;}
+.pv-ava{width:46px;height:46px;border-radius:14px;background:var(--brand-soft);color:var(--brand);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;}
+.pv-name{font-size:20px;font-weight:700;line-height:1.2;}
+.pv-meta{font-size:12px;color:var(--ink3);margin-top:3px;}
+.pv-scorebox{display:flex;align-items:flex-end;gap:8px;margin-top:16px;}
+.pv-score{font-size:42px;font-weight:750;line-height:1;letter-spacing:-1px;}
+.pv-score-l{font-size:12px;color:var(--ink3);padding-bottom:4px;}
+.pv-term{font-size:11px;color:var(--ink3);margin-left:auto;text-align:right;line-height:1.6;}
+.pv-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;}
+.pv-chip{background:#f6f8fd;border-radius:9px;padding:7px 11px;font-size:12px;color:var(--ink2);}
+.pv-chip b{color:var(--ink);}
+.pv-chip.warn{background:var(--red-soft);color:#a52f27;}
+.pv-sec{margin-top:14px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 16px 10px;}
+.pv-sec-t{font-size:13px;font-weight:650;margin-bottom:10px;display:flex;align-items:center;gap:6px;}
+.pv-sec-t small{font-weight:400;color:var(--ink3);font-size:11px;}
+.pv-rec{display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-top:1px dashed #edf1f8;font-size:12.5px;}
+.pv-rec:first-of-type{border-top:none;}
+.pv-rec .d{color:var(--ink3);white-space:nowrap;font-variant-numeric:tabular-nums;}
+.pv-rec .n{flex:1;min-width:0;}
+.pv-rec .n b{font-weight:550;}
+.pv-rec .n small{display:block;color:var(--ink3);margin-top:2px;}
+.pv-rec .v{font-weight:700;white-space:nowrap;}
+.pv-rec .v.plus{color:var(--green);}
+.pv-rec .v.minus{color:var(--red);}
+.pv-empty{color:var(--ink3);font-size:12px;padding:10px 0 14px;}
+.pv-comment{font-size:13px;line-height:1.9;color:var(--ink2);white-space:pre-wrap;padding-bottom:6px;}
+.pv-foot{text-align:center;color:var(--ink3);font-size:11px;line-height:1.9;margin-top:18px;}
+.pv-foot b{color:var(--ink2);font-weight:600;}
+.pv-err{max-width:520px;margin:12vh auto 0;text-align:center;background:#fff;border:1px solid var(--line);border-radius:16px;padding:34px 22px;}
+.pv-err .ico{font-size:34px;}
+.pv-err h2{font-size:16px;margin:10px 0 6px;}
+.pv-err p{font-size:12.5px;color:var(--ink3);line-height:1.8;}
+@keyframes pvIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.pv-in{animation:pvIn .35s ease both;}
+@media (max-width:520px){.pv{padding:14px 12px 40px}.pv-score{font-size:36px}.pv-card{padding:16px 14px}}
+
 </style>
 </head>
 <body>
@@ -514,6 +562,7 @@ const NAV_TABS = [
   { key: 'awards', label: '评优名单', roles: ['admin'] },
   { key: 'comments', label: '学期评语', roles: ['edit', 'admin'] },
   { key: 'services', label: '公共服务', roles: ['read', 'entry', 'edit', 'admin'] },
+  { key: 'parentlinks', label: '家长查询', roles: ['edit', 'admin'] },
   { key: 'users', label: '账号权限', roles: ['admin'] },
   { key: 'terms', label: '学期管理', roles: ['admin'] },
   { key: 'audit', label: '审计日志', roles: ['admin'] },
@@ -627,6 +676,7 @@ const Local = {
       if (!d.service_logs) d.service_logs = [];
       if (!d.service_carry) d.service_carry = [];
       if (!d.links) d.links = [];
+      if (!d.parent_tokens) d.parent_tokens = [];
       if (!d.seq) d.seq = {};
       if (!d.seq.comments) d.seq.comments = d.comments.length;
       if (!d.seq.service) d.seq.service = d.service_logs.length;
@@ -642,7 +692,7 @@ const Local = {
     const ts = nowISO();
     const db = { seq: { users: 0, students: 0, terms: 0, records: 0, rect: 0, audit: 0, items: 0, comments: 0, service: 0 },
       users: [], students: [], categories: [], items: [], terms: [], records: [], rectifications: [], audit_logs: [], comments: [],
-      service_logs: [], service_carry: [], links: [],
+      service_logs: [], service_carry: [], links: [], parent_tokens: [],
       settings: { class_name: '高二（3）班', initial_score: '100', warn_score: '80', danger_score: '60', cadre_limit: '10',
         service_start_date: `${new Date().getFullYear()}-09-01`, service_ratio: '1', service_alert: '5' } };
 
@@ -951,6 +1001,68 @@ const Local = {
     if (p === '/service-carry'){
       return { carry: (d.service_carry || []).filter(c => c.term_id === termId) };
     }
+
+    if (p === '/parent'){
+      const token = String(q.get('t') || '').trim();
+      if (!token) throw new Error('缺少查询码');
+      const rec = (d.parent_tokens || []).find(x => x.token === token && x.active);
+      if (!rec) throw new Error('链接无效或已停用，请向班主任重新获取');
+      const st = d.students.find(x => x.id === rec.student_id);
+      if (!st) throw new Error('学生信息不存在，请联系班主任');
+      const term = d.terms.find(t => t.is_current);
+      const initial = Number(d.settings.initial_score) || 100;
+      const recs = term ? d.records.filter(r => r.term_id === term.id && r.student_id === st.id && !r.voided) : [];
+      const score = initial + recs.reduce((a, r) => a + r.delta, 0);
+      const c = term ? (d.comments || []).find(x => x.term_id === term.id && x.student_id === st.id) : null;
+      const svc = term ? this.svcSummary(term.id).find(o => Number(o.student_id) === st.id) : null;
+      return {
+        className: d.settings.class_name || '班级', termName: term ? term.name : '', initial,
+        student: { no: st.no, name: st.name, gender: st.gender, cadre: st.cadre, status: st.status },
+        score,
+        records: recs.slice().sort((a, b) => String(b.occur_date).localeCompare(String(a.occur_date)) || b.id - a.id)
+          .map(r => ({ occur_date: r.occur_date, item_name: r.item_name, item_cat: r.item_cat, delta: r.delta, remark: r.remark })),
+        comment: c ? c.content : '',
+        service: svc ? { owed: svc.owed, carry: svc.carry, done: svc.done, remaining: svc.remaining, extra: svc.extra }
+          : { owed: 0, carry: 0, done: 0, remaining: 0, extra: 0 },
+        updatedAt: nowISO()
+      };
+    }
+    if (p === '/parent-links'){
+      const me = this.me();
+      if (!me || ROLE_RANK[me.role] < 3) throw new Error('无权限');
+      return { links: d.students.map(st => {
+        const t = (d.parent_tokens || []).find(x => x.student_id === st.id);
+        return { student_id: st.id, no: st.no, name: st.name, token: t ? t.token : '',
+          active: t && t.active ? 1 : 0, created_at: t ? t.created_at : '' };
+      }) };
+    }
+    if (p === '/parent-links/generate'){
+      const me = this.me();
+      if (!me || ROLE_RANK[me.role] < 3) throw new Error('无权限');
+      const only = Number(body.studentId) || 0;
+      const force = !!body.force;
+      const targets = only ? d.students.filter(x => x.id === only)
+        : d.students.filter(x => x.status === '在读');
+      if (!targets.length) throw new Error('没有可生成的学生');
+      const out = [];
+      targets.forEach(st => {
+        const ex = (d.parent_tokens || []).find(x => x.student_id === st.id);
+        if (ex && ex.active && !force){ out.push({ student_id: st.id, name: st.name, token: ex.token, created: 0 }); return; }
+        const token = newParentToken();
+        if (ex){ ex.token = token; ex.active = 1; ex.created_at = nowISO(); ex.created_by = me.id; }
+        else d.parent_tokens.push({ student_id: st.id, token, active: 1, created_at: nowISO(), created_by: me.id });
+        out.push({ student_id: st.id, name: st.name, token, created: 1 });
+      });
+      this.audit('parent_link_generate', String(only || 'all')); this.save(); return { links: out };
+    }
+    if (p === '/parent-links/revoke'){
+      const me = this.me();
+      if (!me || ROLE_RANK[me.role] < 3) throw new Error('无权限');
+      const sid = Number(body.studentId) || 0;
+      const t = (d.parent_tokens || []).find(x => x.student_id === sid);
+      if (t) t.active = 0;
+      this.audit('parent_link_revoke', String(sid)); this.save(); return {};
+    }
     if (p === '/terms'){
       if (method === 'GET') return { terms: d.terms.map(t => ({ ...t, isCurrent: !!t.is_current })) };
       if (method === 'POST'){
@@ -1133,6 +1245,8 @@ async function uploadFile(file){
 
 /* ===================== 启动与会话 ===================== */
 async function boot(){
+  const pvToken = new URLSearchParams(location.search).get('parent');
+  if (pvToken){ await renderParentView(pvToken); return; }
   S.route = 'home';
   try {
     const res = await fetch('/api/health', { headers: { accept: 'application/json' } });
@@ -1315,6 +1429,7 @@ function render(){
   else if (r === 'awards') renderAwards();
   else if (r === 'comments') renderComments();
   else if (r === 'services') renderServices();
+  else if (r === 'parentlinks') renderParentLinks();
   else if (r === 'users') renderUsers();
   else if (r === 'terms') renderTerms();
   else if (r === 'settings') renderSettings();
@@ -2129,6 +2244,12 @@ async function renderComments(){
 
 
 /* ===================== 公共服务（欠次台账） ===================== */
+function newParentToken(){
+  const a = new Uint8Array(24);
+  try { crypto.getRandomValues(a); } catch(e){ for (let i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256); }
+  return Array.from(a).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
 const SVC_PRESETS = ['打扫教室', '擦黑板/整理讲台', '包干区保洁', '整理书柜', '倒垃圾', '搬发作业本', '课间秩序值守', '校运会/活动服务'];
 
 function svcSelfBlocked(st){
@@ -2403,6 +2524,213 @@ function openServiceVoid(id, st){
     if (!reason) return toast('请填写作废理由', true);
     try { await request('POST', '/service-logs/void', { id, reason }); closeModal(); toast('已作废'); renderServices(); }
     catch (e) { toast(e.message, true); }
+  };
+}
+
+
+/* ===================== 家长查询（免登录） ===================== */
+async function renderParentView(token){
+  let mode = 'remote';
+  try {
+    const h = await fetch('/api/health', { headers: { accept: 'application/json' } });
+    const j = await h.json();
+    if (!(j && j.ok && j.data && j.data.db === 'd1')) mode = 'local';
+  } catch (e) { mode = 'local'; }
+
+  let data = null, err = '';
+  try {
+    if (mode === 'remote') {
+      const res = await fetch('/api/parent?t=' + encodeURIComponent(token), { headers: { accept: 'application/json' } });
+      const j = await res.json().catch(() => null);
+      if (res.ok && j && j.ok) data = j.data;
+      else err = (j && j.error) || '链接无效或已停用，请向班主任重新获取';
+    } else {
+      Local.init();
+      data = Local.handle('GET', '/parent?t=' + encodeURIComponent(token), {});
+    }
+  } catch (e) { err = e.message || '链接无效或已停用，请向班主任重新获取'; }
+
+  document.title = data ? `${data.student.name} · 操行分` : '家长查询';
+  ['authView', 'appView', 'modalWrap', 'drawer', 'toast'].forEach(id => { const el = document.getElementById(id); if (el) el.remove(); });
+  const host = document.createElement('div');
+  host.id = 'parentView';
+
+  if (!data) {
+    host.innerHTML = `<div class="pv"><div class="pv-err">
+      <div class="ico">🔒</div><h2>链接无效或已停用</h2>
+      <p>${esc(err || '请向班主任重新获取查询链接')}<br>本链接只对一位学生开放，请勿转发。</p></div></div>`;
+    document.body.appendChild(host);
+    return;
+  }
+
+  const st = data.student || {};
+  const recs = data.records || [];
+  const plus = recs.filter(r => r.delta > 0).reduce((a, r) => a + r.delta, 0);
+  const minus = recs.filter(r => r.delta < 0).reduce((a, r) => a + r.delta, 0);
+  const svc = data.service || { remaining: 0, done: 0, owed: 0, carry: 0 };
+  const need = (svc.owed || 0) + (svc.carry || 0);
+  const recHtml = recs.length ? recs.map(r => `<div class="pv-rec">
+      <span class="d">${esc(String(r.occur_date || '').slice(5))}</span>
+      <span class="n"><b>${esc(r.item_name || '')}</b>${r.remark ? `<small>${esc(r.remark)}</small>` : ''}</span>
+      <span class="v ${r.delta > 0 ? 'plus' : 'minus'}">${r.delta > 0 ? '+' : ''}${r.delta}</span>
+    </div>`).join('') : '<div class="pv-empty">本学期还没有加减分记录</div>';
+
+  host.innerHTML = `<div class="pv"><div class="pv-in">
+    <div class="pv-top"><div class="pv-logo">班</div>
+      <div><div class="pv-cls">${esc(data.className || '班级')}</div><div class="pv-tag">家长查询 · 仅限本人查看</div></div>
+    </div>
+
+    <div class="pv-card">
+      <div class="pv-who">
+        <div class="pv-ava">${esc((st.name || '').slice(0, 1))}</div>
+        <div><div class="pv-name">${esc(st.name || '')}${st.cadre ? `<span class="tag admin" style="margin-left:6px">${esc(st.cadre)}</span>` : ''}</div>
+          <div class="pv-meta">学号 ${esc(st.no || '—')} · ${esc(st.gender || '')} · ${esc(st.status || '')}</div></div>
+      </div>
+      <div class="pv-scorebox">
+        <div class="pv-score" style="color:${scoreColor(data.score)}">${data.score}</div>
+        <div class="pv-score-l">本学期操行分</div>
+        <div class="pv-term">${esc(data.termName || '')}<br>起评 ${data.initial} 分</div>
+      </div>
+      <div class="pv-chips">
+        <span class="pv-chip">加分 <b style="color:#2f855a">+${plus}</b></span>
+        <span class="pv-chip">扣分 <b style="color:#c0392b">${minus}</b></span>
+        <span class="pv-chip ${svc.remaining > 0 ? 'warn' : ''}">公共服务 ${svc.remaining > 0 ? `还欠 <b>${svc.remaining}</b> 次` : '已结清'}</span>
+      </div>
+    </div>
+
+    <div class="pv-sec">
+      <div class="pv-sec-t">学期评语 <small>由班主任填写</small></div>
+      ${data.comment ? `<div class="pv-comment">${esc(data.comment)}</div>` : '<div class="pv-empty">班主任还没有写本学期评语</div>'}
+    </div>
+
+    <div class="pv-sec">
+      <div class="pv-sec-t">本学期明细 <small>共 ${recs.length} 条</small></div>
+      ${recHtml}
+    </div>
+
+    <div class="pv-sec" style="padding-bottom:16px">
+      <div class="pv-sec-t">公共服务 <small>扣分折算，服务不加分</small></div>
+      <div class="pv-comment" style="font-size:12.5px">应做 ${need} 次，已完成 ${svc.done || 0} 次，${svc.remaining > 0 ? `还欠 ${svc.remaining} 次` : '已结清'}。${svc.carry ? `含上学期结转 ${svc.carry} 次。` : ''}</div>
+    </div>
+
+    <div class="pv-foot">数据更新于 ${esc(String(data.updatedAt || '').slice(0, 16).replace('T', ' '))}<br>
+      <b>此链接仅对本人开放，请勿转发</b> · 如需更正请联系班主任</div>
+  </div></div>`;
+  document.body.appendChild(host);
+}
+
+/* ===================== 家长查询码管理 ===================== */
+function parentLinkOf(token){ return location.origin + location.pathname + '?parent=' + token; }
+
+async function copyText(text){
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e2) {}
+    ta.remove(); return ok;
+  }
+}
+
+async function renderParentLinks(){
+  const v = $('#view');
+  v.innerHTML = '<div class="panel panel-pad" style="color:var(--ink3)">正在加载家长查询码…</div>';
+  let data = null, err = '';
+  try { data = await request('GET', '/parent-links'); } catch (e) { err = e.message || String(e); }
+  if (!data) {
+    v.innerHTML = `<div class="page-head"><div><h1>家长查询</h1><p>每位学生一个免登录链接，只能看自己孩子</p></div></div>
+      <div class="panel panel-pad"><div class="empty"><div style="font-size:30px">⚙️</div>
+      <div style="font-weight:650;margin:8px 0 6px">功能还没启用</div>
+      <div style="line-height:1.8">数据库缺少 parent_tokens 表，请在 D1 控制台执行 <b>schema-v4.sql</b> 后刷新。</div>
+      <div style="color:var(--ink3);margin-top:6px">${esc(err)}</div></div></div>`;
+    return;
+  }
+
+  const links = (data.links || []).slice().sort((a, b) => String(a.no).localeCompare(String(b.no)));
+  const on = links.filter(x => x.token && x.active).length;
+  const off = links.length - on;
+
+  v.innerHTML = `
+    <div class="page-head">
+      <div><h1>家长查询</h1><p>每位学生一个链接 · 免登录 · 只能看到自己孩子的分数与评语</p></div>
+      <div class="ph-actions">
+        <button class="btn primary" id="plAll">为全班生成</button>
+        <button class="btn" id="plCsv">导出链接表</button>
+      </div>
+    </div>
+    <div class="stats" style="grid-template-columns:repeat(3,1fr)">
+      <div class="stat"><div class="stat-l">学生总数</div><div class="stat-v">${links.length}</div></div>
+      <div class="stat"><div class="stat-l">已开通</div><div class="stat-v ok">${on}</div></div>
+      <div class="stat"><div class="stat-l">未开通</div><div class="stat-v ${off ? 'warn' : ''}">${off}</div></div>
+    </div>
+    <div class="panel panel-pad" style="margin-bottom:14px;background:#fafbff;border-style:dashed">
+      <div style="font-size:12.5px;line-height:1.9;color:var(--ink2)">
+        <b>怎么用：</b>点“生成”后复制链接，单独发给该学生家长（微信私聊，别发班级群）。家长打开就是上面的查询页，不用登录。
+        <br><b>安全：</b>链接里是一串随机码，只能查这一位学生；点“停用”后旧链接立即失效；“重新生成”会换新码，旧码同时作废。
+      </div>
+    </div>
+    <div class="panel"><div class="tbl-wrap"><table class="tbl tbl-pl">
+      <thead><tr><th>学生</th><th>状态</th><th class="pl-hide">查询链接</th><th style="text-align:right">操作</th></tr></thead>
+      <tbody>${links.map(x => {
+        const on2 = x.token && x.active;
+        return `<tr>
+          <td><b>${esc(x.name)}</b><div class="hint num">${esc(x.no)}</div></td>
+          <td>${on2 ? '<span class="tag up">已开通</span>' : '<span class="tag muted">未开通</span>'}</td>
+          <td class="pl-hide">${on2 ? `<a href="${esc(parentLinkOf(x.token))}" target="_blank" rel="noopener" class="num" style="color:var(--brand);word-break:break-all;font-size:12px">?parent=${esc(x.token.slice(0, 10))}…</a>` : '<span class="hint">—</span>'}</td>
+          <td><div class="cell-actions" style="justify-content:flex-end;flex-wrap:wrap">
+            ${on2 ? `<button class="btn sm" data-copy="${esc(x.token)}">复制</button>
+                     <button class="btn sm" data-revoke="${x.student_id}">停用</button>
+                     <button class="btn sm" data-regen="${x.student_id}">重发</button>`
+                   : `<button class="btn sm primary" data-gen="${x.student_id}">生成</button>`}
+          </div></td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table></div></div>
+    <div class="hint" style="margin-top:10px;line-height:1.8">提示：链接等同于“查询密码”，谁拿到都能看这位学生的数据，请只发给本人家长；学生转班或毕业可在学年结束时批量停用。</div>`;
+
+  const gen = async (studentId, force) => {
+    try {
+      const d = await request('POST', '/parent-links/generate', { studentId: studentId || 0, force: !!force });
+      const first = (d.links || [])[0];
+      if (first && first.token && !studentId) toast(`已生成 ${d.links.filter(l => l.created).length} 个链接`);
+      else if (first) toast(force ? '已重新生成，旧链接失效' : (first.created ? '链接已生成' : '该生已有链接'));
+      renderParentLinks();
+    } catch (e) { toast(e.message, true); }
+  };
+
+  $('#plAll').onclick = () => {
+    const miss = links.filter(x => !x.token || !x.active).length;
+    if (!miss) return toast('全班都已开通，不需要重复生成');
+    if (!confirm(`将为 ${miss} 位未开通的学生生成链接，继续？`)) return;
+    gen(0, false);
+  };
+  $$('[data-gen]').forEach(b => b.onclick = () => gen(Number(b.dataset.gen), false));
+  $$('[data-regen]').forEach(b => b.onclick = () => {
+    if (!confirm('重新生成会让旧链接立即失效，家长需要换新链接。继续？')) return;
+    gen(Number(b.dataset.regen), true);
+  });
+  $$('[data-revoke]').forEach(b => b.onclick = () => {
+    if (!confirm('停用后该家长打不开链接，可随时重新生成。继续？')) return;
+    request('POST', '/parent-links/revoke', { studentId: Number(b.dataset.revoke) })
+      .then(() => { toast('已停用'); renderParentLinks(); }).catch(e => toast(e.message, true));
+  });
+  $$('[data-copy]').forEach(b => b.onclick = async () => {
+    const ok = await copyText(parentLinkOf(b.dataset.copy));
+    toast(ok ? '链接已复制，去微信发给家长' : '复制失败，请长按链接手动复制', !ok);
+  });
+
+  $('#plCsv').onclick = () => {
+    const rows = [['学号', '姓名', '查询链接', '状态']].concat(links.map(x => [
+      x.no, x.name, x.token && x.active ? parentLinkOf(x.token) : '', x.token && x.active ? '已开通' : '未开通'
+    ]));
+    const csv = rows.map(r => r.map(v2 => /[",\n]/.test(String(v2)) ? '"' + String(v2).replace(/"/g, '""') + '"' : v2).join(',')).join('\n');
+    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = '家长查询链接_' + todayStr() + '.csv';
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
 }
 
