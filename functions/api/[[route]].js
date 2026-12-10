@@ -289,6 +289,41 @@ async function route(request, env, url, path, method) {
     }), { status: 200, headers: { ...JSON_HEADERS, 'set-cookie': cookieHeader(request, token, 2592000) } });
   }
 
+
+  /* ---------- 家长查询（免登录，仅凭查询码） ---------- */
+  if (path === '/parent' && method === 'GET'){
+    const t = String(url.searchParams.get('t') || '').trim().toLowerCase();
+    if (!/^[a-f0-9]{20,64}$/.test(t)) return fail(404, '链接无效或已停用，请向班主任重新获取');
+    const row = await env.DB.prepare('SELECT student_id, token, active FROM parent_tokens WHERE token = ? AND active = 1').bind(t).first();
+    if (!row) return fail(404, '链接无效或已停用，请向班主任重新获取');
+    const st = await env.DB.prepare('SELECT id, no, name, gender, cadre, status FROM students WHERE id = ?').bind(row.student_id).first();
+    if (!st) return fail(404, '学生信息不存在，请联系班主任');
+    const term = await env.DB.prepare('SELECT * FROM terms WHERE is_current = 1').first();
+    const initRow = await env.DB.prepare("SELECT value FROM settings WHERE key = 'initial_score'").bind().first();
+    const clsRow = await env.DB.prepare("SELECT value FROM settings WHERE key = 'class_name'").bind().first();
+    const initial = Number(initRow ? initRow.value : 100) || 100;
+    let records = [], comment = '', score = initial, svc = { owed: 0, carry: 0, done: 0, remaining: 0, extra: 0 };
+    if (term){
+      const sum = await env.DB.prepare('SELECT COALESCE(SUM(delta),0) AS s FROM records WHERE term_id = ? AND student_id = ? AND voided = 0')
+        .bind(term.id, st.id).first();
+      score = initial + (Number(sum.s) || 0);
+      records = (await env.DB.prepare(
+        `SELECT occur_date, item_name, item_cat, delta, remark FROM records
+         WHERE term_id = ? AND student_id = ? AND voided = 0 ORDER BY occur_date DESC, id DESC`
+      ).bind(term.id, st.id).all()).results;
+      const c = await env.DB.prepare('SELECT content, updated_at FROM comments WHERE term_id = ? AND student_id = ?').bind(term.id, st.id).first();
+      comment = c ? c.content : '';
+      const all = await serviceSummary(env, term.id);
+      const mine = all.rows.find(o => Number(o.student_id) === Number(st.id));
+      if (mine) svc = { owed: mine.owed, carry: mine.carry, done: mine.done, remaining: mine.remaining, extra: mine.extra };
+    }
+    return ok({
+      className: clsRow ? clsRow.value : '班级', termName: term ? term.name : '', initial,
+      student: { no: st.no, name: st.name, gender: st.gender, cadre: st.cadre, status: st.status },
+      score, records, comment, service: svc, updatedAt: nowISO()
+    });
+  }
+
   /* ---------- 以下均需登录 ---------- */
   const user = await currentUser(request, env);
   if (!user) return fail(401, '登录已过期，请重新登录');
@@ -776,6 +811,55 @@ async function route(request, env, url, path, method) {
 
 
   /* ---------- 公共服务 ---------- */
+  /* ---------- 家长查询码管理 ---------- */
+  if (path === '/parent-links' && method === 'GET'){
+    if (!requireRole(user, 'edit')) return fail(403, '无权限');
+    const rows = (await env.DB.prepare(
+      `SELECT s.id AS student_id, s.no, s.name, p.token, p.active, p.created_at
+       FROM students s LEFT JOIN parent_tokens p ON p.student_id = s.id
+       ORDER BY s.sort_no, s.id`
+    ).bind().all()).results;
+    return ok({ links: rows.map(r => ({ student_id: r.student_id, no: r.no, name: r.name,
+      token: r.token || '', active: r.active ? 1 : 0, created_at: r.created_at || '' })) });
+  }
+
+  if (path === '/parent-links/generate' && method === 'POST'){
+    if (!requireRole(user, 'edit')) return fail(403, '无权限');
+    const b = await request.json();
+    const only = Number(b.studentId) || 0;
+    const force = !!b.force;
+    const students = only
+      ? (await env.DB.prepare('SELECT id, name FROM students WHERE id = ?').bind(only).all()).results
+      : (await env.DB.prepare("SELECT id, name FROM students WHERE status = '在读'").bind().all()).results;
+    if (!students.length) return fail(400, '没有可生成的学生');
+    const ts = nowISO();
+    const out = [];
+    for (const st of students){
+      const ex = await env.DB.prepare('SELECT token, active FROM parent_tokens WHERE student_id = ?').bind(st.id).first();
+      if (ex && ex.active && !force){ out.push({ student_id: st.id, name: st.name, token: ex.token, created: 0 }); continue; }
+      const token = randomHex(24);
+      await env.DB.prepare(
+        `INSERT INTO parent_tokens (student_id, token, active, created_at, created_by)
+         VALUES (?,?,1,?,?)
+         ON CONFLICT(student_id) DO UPDATE SET token = excluded.token, active = 1,
+           created_at = excluded.created_at, created_by = excluded.created_by`
+      ).bind(st.id, token, ts, user.id).run();
+      out.push({ student_id: st.id, name: st.name, token, created: 1 });
+    }
+    await audit(env, user, 'parent_link_generate', 'parent', only || 'all', `生成 ${out.filter(o => o.created).length} 个查询码`);
+    return ok({ links: out });
+  }
+
+  if (path === '/parent-links/revoke' && method === 'POST'){
+    if (!requireRole(user, 'edit')) return fail(403, '无权限');
+    const b = await request.json();
+    const sid = Number(b.studentId) || 0;
+    if (!sid) return fail(400, '缺少学生');
+    await env.DB.prepare('UPDATE parent_tokens SET active = 0 WHERE student_id = ?').bind(sid).run();
+    await audit(env, user, 'parent_link_revoke', 'parent', sid, '停用查询码');
+    return ok({});
+  }
+
   if (path === '/services' && method === 'GET') {
     const termId = Number(url.searchParams.get('term')) || 0;
     if (!termId) return fail(400, '缺少学期');
