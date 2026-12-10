@@ -29,6 +29,7 @@ async function sha256(text) {
 async function pbkdf2(password, saltHex) {
   const salt = Uint8Array.from(saltHex.match(/.{2}/g).map(h => parseInt(h, 16)));
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+  // Cloudflare Workers 的 WebCrypto 限制 PBKDF2 迭代数 ≤ 100000，超过会直接抛错
   const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' }, key, 256);
   return hex(new Uint8Array(bits));
 }
@@ -696,6 +697,60 @@ async function route(request, env, url, path, method) {
     return ok({});
   }
 
+  /* ---------- 学期评语 ---------- */
+  if (path === '/comments' && method === 'GET') {
+    const termId = Number(url.searchParams.get('term')) || 0;
+    const rows = (await env.DB.prepare(
+      `SELECT c.student_id, c.content, c.source, c.updated_at, u.display_name AS updated_name
+       FROM comments c LEFT JOIN users u ON u.id = c.updated_by
+       WHERE c.term_id = ?`
+    ).bind(termId).all()).results;
+    return ok({ comments: rows });
+  }
+
+  if (path === '/comments' && method === 'PUT') {
+    if (!requireRole(user, 'edit')) return fail(403, '只读账号不能写评语');
+    const b = await request.json();
+    const termId = Number(b.term_id) || 0;
+    const studentId = Number(b.student_id) || 0;
+    if (!termId || !studentId) return fail(400, '缺少学期或学生');
+    const content = String(b.content == null ? '' : b.content).trim();
+    if (content.length > 2000) return fail(400, '评语过长（上限 2000 字）');
+    if (!content) return fail(400, '评语不能为空');
+    const st = await env.DB.prepare('SELECT id FROM students WHERE id = ?').bind(studentId).first();
+    if (!st) return fail(404, '学生不存在');
+    await env.DB.prepare(
+      `INSERT INTO comments (term_id, student_id, content, source, updated_by, updated_at)
+       VALUES (?,?,?,?,?,?)
+       ON CONFLICT(term_id, student_id) DO UPDATE SET
+         content = excluded.content, source = excluded.source,
+         updated_by = excluded.updated_by, updated_at = excluded.updated_at`
+    ).bind(termId, studentId, content, String(b.source || 'manual'), user.id, nowISO()).run();
+    await audit(env, user, 'comment_save', 'comment', studentId, content.slice(0, 60));
+    return ok({ student_id: studentId, content });
+  }
+
+  if (path === '/comments/batch' && method === 'POST') {
+    if (!requireRole(user, 'edit')) return fail(403, '无权限');
+    const b = await request.json();
+    const termId = Number(b.term_id) || 0;
+    const rows = Array.isArray(b.rows) ? b.rows.filter(r => r && r.student_id && String(r.content || '').trim()) : [];
+    if (!termId || !rows.length) return fail(400, '没有可保存的评语');
+    if (rows.length > 200) return fail(400, '一次最多 200 条');
+    const ts = nowISO();
+    const stmts = rows.map(r => env.DB.prepare(
+      `INSERT INTO comments (term_id, student_id, content, source, updated_by, updated_at)
+       VALUES (?,?,?,?,?,?)
+       ON CONFLICT(term_id, student_id) DO UPDATE SET
+         content = excluded.content, source = excluded.source,
+         updated_by = excluded.updated_by, updated_at = excluded.updated_at`
+    ).bind(termId, Number(r.student_id), String(r.content).trim().slice(0, 2000),
+      String(r.source || 'auto'), user.id, ts));
+    await env.DB.batch(stmts);
+    await audit(env, user, 'comment_batch', 'comment', termId, rows.length + ' 条');
+    return ok({ saved: rows.length });
+  }
+
   /* ---------- 审计 ---------- */
   if (path === '/audit' && method === 'GET') {
     const rows = (await env.DB.prepare('SELECT * FROM audit_logs ORDER BY id DESC LIMIT 200').all()).results;
@@ -802,4 +857,3 @@ function toCSV(rows) {
   });
   return lines.join('\n');
 }
-//（注：内容由AI生成）
