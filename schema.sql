@@ -210,3 +210,14 @@ CREATE TABLE IF NOT EXISTS user_student_links (
 
 CREATE INDEX IF NOT EXISTS idx_service_logs_term ON service_logs (term_id, student_id, voided);
 CREATE INDEX IF NOT EXISTS idx_service_carry_term ON service_carry (term_id);
+
+-- ---------- 家长访问 ----------
+CREATE TABLE IF NOT EXISTS parent_tokens (
+  student_id INTEGER PRIMARY KEY,
+  token      TEXT NOT NULL UNIQUE,
+  active     INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  created_by INTEGER
+);
+
+CREATE INDEX IF NOT EXISTS idx_parent_tokens_token ON parent_tokens(token);
