@@ -302,10 +302,25 @@ async function route(request, env, url, path, method) {
   }
 
   if (path === '/me') {
+    const link = await env.DB.prepare('SELECT student_id FROM user_student_links WHERE user_id = ?').bind(user.id).first();
     return ok({
       id: user.id, username: user.username, displayName: user.display_name,
-      role: user.role, canEditScore: !!user.can_edit_score
+      role: user.role, canEditScore: !!user.can_edit_score, studentId: link ? link.student_id : 0
     });
+  }
+
+  if (path === '/me/link' && method === 'POST') {
+    const b = await request.json();
+    const sid = Number(b.studentId) || 0;
+    if (sid){
+      const st = await env.DB.prepare('SELECT id FROM students WHERE id = ?').bind(sid).first();
+      if (!st) return fail(404, '学生不存在');
+      await env.DB.prepare('INSERT INTO user_student_links (user_id, student_id, created_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET student_id = excluded.student_id')
+        .bind(user.id, sid, nowISO()).run();
+    } else {
+      await env.DB.prepare('DELETE FROM user_student_links WHERE user_id = ?').bind(user.id).run();
+    }
+    return ok({ studentId: sid });
   }
 
   if (path === '/bootstrap' && method === 'GET') {
@@ -315,8 +330,9 @@ async function route(request, env, url, path, method) {
     const items = (await env.DB.prepare('SELECT * FROM items ORDER BY sort_no').all()).results;
     const settings = {};
     (await env.DB.prepare('SELECT key, value FROM settings').all()).results.forEach(r => { settings[r.key] = r.value; });
+    const myLink = await env.DB.prepare('SELECT student_id FROM user_student_links WHERE user_id = ?').bind(user.id).first();
     return ok({
-      me: { id: user.id, username: user.username, displayName: user.display_name, role: user.role, canEditScore: !!user.can_edit_score },
+      me: { id: user.id, username: user.username, displayName: user.display_name, role: user.role, canEditScore: !!user.can_edit_score, studentId: myLink ? myLink.student_id : 0 },
       terms, currentTerm: current, categories: cats, items, settings,
       hasBucket: !!env.BUCKET
     });
@@ -645,12 +661,19 @@ async function route(request, env, url, path, method) {
     const id = Number(path.split('/')[2]);
     const t = await env.DB.prepare('SELECT * FROM terms WHERE id = ?').bind(id).first();
     if (!t) return fail(404, '学期不存在');
+    const cur = await env.DB.prepare('SELECT * FROM terms WHERE is_current = 1').first();
     await env.DB.batch([
       env.DB.prepare('UPDATE terms SET is_current = 0').bind(),
       env.DB.prepare('UPDATE terms SET is_current = 1 WHERE id = ?').bind(id)
     ]);
     await audit(env, user, 'term_activate', 'term', id, t.name);
-    return ok({});
+    // 只有往更晚的学期切时才结转未完成的服务次数
+    let carried = 0;
+    if (cur && cur.id !== id && t.start_date && cur.start_date && t.start_date > cur.start_date) {
+      carried = await carryForward(env, cur.id, id, user);
+      if (carried) await audit(env, user, 'service_carry', 'service', id, `从 ${cur.name} 结转 ${carried} 人`);
+    }
+    return ok({ carried });
   }
 
   /* ---------- 账号 ---------- */
@@ -751,6 +774,89 @@ async function route(request, env, url, path, method) {
     return ok({ saved: rows.length });
   }
 
+
+  /* ---------- 公共服务 ---------- */
+  if (path === '/services' && method === 'GET') {
+    const termId = Number(url.searchParams.get('term')) || 0;
+    if (!termId) return fail(400, '缺少学期');
+    const { cfg, rows } = await serviceSummary(env, termId);
+    return ok({ start: cfg.start, ratio: cfg.ratio, alert: cfg.alert, rows });
+  }
+
+  if (path === '/service-logs' && method === 'GET') {
+    const termId = Number(url.searchParams.get('term')) || 0;
+    const logs = (await env.DB.prepare(
+      `SELECT l.id, l.term_id, l.student_id, l.count, l.served_at, l.place, l.content, l.hours, l.note,
+              l.verifier_name, l.created_at, l.voided, l.voided_reason,
+              s.name AS student_name, s.no AS student_no, u.display_name AS creator_name
+       FROM service_logs l
+       LEFT JOIN students s ON s.id = l.student_id
+       LEFT JOIN users u ON u.id = l.created_by
+       WHERE l.term_id = ? ORDER BY l.served_at DESC, l.id DESC`
+    ).bind(termId).all()).results;
+    return ok({ logs });
+  }
+
+  if (path === '/service-logs' && method === 'POST') {
+    if (!requireRole(user, 'entry')) return fail(403, '只读账号不能登记');
+    const b = await request.json();
+    const studentId = Number(b.student_id) || 0;
+    const termId = Number(b.term_id) || 0;
+    const count = Math.round(Number(b.count) || 1);
+    if (!studentId || !termId) return fail(400, '缺少学生或学期');
+    if (count < 1 || count > 5) return fail(400, '单次登记 1–5 次');
+    const content = String(b.content || '').trim();
+    if (!content) return fail(400, '请填写服务内容');
+    if (content.length > 200) return fail(400, '服务内容过长');
+    const servedAt = String(b.served_at || '').trim() || todayStr();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(servedAt)) return fail(400, '日期格式应为 YYYY-MM-DD');
+    const st = await env.DB.prepare('SELECT id, name FROM students WHERE id = ?').bind(studentId).first();
+    if (!st) return fail(404, '学生不存在');
+    const link = await env.DB.prepare('SELECT student_id FROM user_student_links WHERE user_id = ?').bind(user.id).first();
+    if (link && Number(link.student_id) === studentId) return fail(403, '班干部不能给自己登记，请找老师或另一名班干部核销');
+    await env.DB.prepare(
+      `INSERT INTO service_logs (term_id, student_id, count, served_at, place, content, hours, note, verifier_name, created_by, created_at, voided)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,0)`
+    ).bind(termId, studentId, count, servedAt, String(b.place || '').slice(0, 100), content,
+      b.hours === '' || b.hours == null ? null : Number(b.hours),
+      String(b.note || '').slice(0, 200), String(b.verifier_name || user.display_name).slice(0, 40),
+      user.id, nowISO()).run();
+    await audit(env, user, 'service_add', 'service', studentId, st.name + ' +' + count + ' 次');
+    return ok({ saved: count });
+  }
+
+  if (path === '/service-logs/void' && method === 'POST') {
+    if (!requireRole(user, 'edit')) return fail(403, '仅可修改及以上可作废');
+    const b = await request.json();
+    const id = Number(b.id) || 0;
+    const reason = String(b.reason || '').trim();
+    if (!id) return fail(400, '缺少记录');
+    if (!reason) return fail(400, '作废必须填写理由');
+    const log = await env.DB.prepare('SELECT * FROM service_logs WHERE id = ?').bind(id).first();
+    if (!log) return fail(404, '记录不存在');
+    if (log.voided) return fail(400, '该记录已作废');
+    await env.DB.prepare('UPDATE service_logs SET voided = 1, voided_by = ?, voided_reason = ? WHERE id = ?')
+      .bind(user.id, reason.slice(0, 100), id).run();
+    await audit(env, user, 'service_void', 'service', id, reason.slice(0, 60));
+    return ok({});
+  }
+
+  if (path === '/service-carry' && method === 'GET') {
+    const termId = Number(url.searchParams.get('term')) || 0;
+    const rows = (await env.DB.prepare('SELECT * FROM service_carry WHERE term_id = ?').bind(termId).all()).results;
+    return ok({ carry: rows });
+  }
+
+  if (path === '/service-carry/roll' && method === 'POST') {
+    if (!requireRole(user, 'admin')) return fail(403, '仅主账号可结转');
+    const b = await request.json();
+    const from = Number(b.from) || 0, to = Number(b.to) || 0;
+    if (!from || !to || from === to) return fail(400, '学期参数不对');
+    const n = await carryForward(env, from, to, user);
+    await audit(env, user, 'service_carry', 'service', to, `从学期 ${from} 结转 ${n} 人`);
+    return ok({ carried: n });
+  }
+
   /* ---------- 审计 ---------- */
   if (path === '/audit' && method === 'GET') {
     const rows = (await env.DB.prepare('SELECT * FROM audit_logs ORDER BY id DESC LIMIT 200').all()).results;
@@ -839,6 +945,59 @@ async function route(request, env, url, path, method) {
 }
 
 /* ============================ 辅助 ============================ */
+
+async function serviceConfig(env){
+  const rows = (await env.DB.prepare("SELECT key, value FROM settings WHERE key IN ('service_start_date','service_ratio','service_alert')").all()).results;
+  const m = {};
+  rows.forEach(r => { m[r.key] = r.value; });
+  return {
+    start: m.service_start_date || '',
+    ratio: Math.max(1, Number(m.service_ratio) || 1),
+    alert: Math.max(1, Number(m.service_alert) || 5)
+  };
+}
+
+async function serviceSummary(env, termId){
+  const cfg = await serviceConfig(env);
+  const pts = (await env.DB.prepare(
+    `SELECT student_id, SUM(-delta) AS pts FROM records
+     WHERE term_id = ? AND voided = 0 AND delta < 0` + (cfg.start ? ' AND occur_date >= ?' : '') +
+    ' GROUP BY student_id'
+  ).bind(...(cfg.start ? [termId, cfg.start] : [termId])).all()).results;
+  const done = (await env.DB.prepare(
+    'SELECT student_id, SUM(count) AS n FROM service_logs WHERE term_id = ? AND voided = 0 GROUP BY student_id'
+  ).bind(termId).all()).results;
+  const carry = (await env.DB.prepare('SELECT student_id, count FROM service_carry WHERE term_id = ?').bind(termId).all()).results;
+  const map = {};
+  const at = id => (map[id] = map[id] || { student_id: id, pts: 0, owed: 0, done: 0, carry: 0, remaining: 0, extra: 0 });
+  pts.forEach(r => { at(r.student_id).pts = Number(r.pts) || 0; });
+  carry.forEach(r => { at(r.student_id).carry = Number(r.count) || 0; });
+  done.forEach(r => { at(r.student_id).done = Number(r.n) || 0; });
+  Object.keys(map).forEach(k => {
+    const o = map[k];
+    o.owed = Math.ceil(o.pts / cfg.ratio);
+    const need = o.owed + o.carry;
+    o.remaining = Math.max(0, need - o.done);
+    o.extra = Math.max(0, o.done - need);
+  });
+  return { cfg, rows: Object.values(map) };
+}
+
+async function carryForward(env, fromId, toId, user){
+  const { rows } = await serviceSummary(env, fromId);
+  const list = rows.filter(o => o.remaining > 0);
+  if (!list.length) return 0;
+  const ts = nowISO();
+  const stmts = list.map(o => env.DB.prepare(
+    `INSERT INTO service_carry (term_id, student_id, count, from_term_id, created_at, created_by)
+     VALUES (?,?,?,?,?,?)
+     ON CONFLICT(term_id, student_id) DO UPDATE SET
+       count = excluded.count, from_term_id = excluded.from_term_id,
+       created_at = excluded.created_at, created_by = excluded.created_by`
+  ).bind(toId, o.student_id, o.remaining, fromId, ts, user ? user.id : null));
+  await env.DB.batch(stmts);
+  return list.length;
+}
 
 async function audit(env, user, action, entity, entityId, detail) {
   await env.DB.prepare('INSERT INTO audit_logs (user_id, user_name, action, entity, entity_id, detail, created_at) VALUES (?,?,?,?,?,?,?)')
