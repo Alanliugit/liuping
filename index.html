@@ -1713,7 +1713,7 @@ async function renderAwards(){
     const raw = $('#awMin').value.trim();
     const min = raw === '' ? -1e9 : Number(raw);
     const excl = $('#awSerious').checked;
-    const pool = S.scores.filter(s => s.score >= min && (!excl || (stat[s.id] || {}).serious === 0))
+    const pool = S.scores.filter(s => s.score >= min && (!excl || ((stat[s.id] || {}).serious || 0) === 0))
       .sort((a, b) => b.score - a.score || a.no.localeCompare(b.no));
     current = pool.slice(0, quota);
     snap = { quota, raw, excl };
