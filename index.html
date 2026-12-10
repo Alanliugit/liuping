@@ -329,6 +329,11 @@ table.tbl{width:100%;border-collapse:collapse;min-width:560px;}
   .item-list{max-height:none;}
 }
 
+@media (max-width:640px){
+  .cmt-tbl{min-width:0 !important;}
+  .cmt-no-m{display:none !important;}
+}
+
 /* ================= 打印（周报 / 评优名单） ================= */
 #printSheet{display:none;}
 @media print{
@@ -353,6 +358,11 @@ table.tbl{width:100%;border-collapse:collapse;min-width:560px;}
 .print-doc .pd-sign{margin-top:24pt;display:flex;justify-content:space-between;font-size:9.5pt;color:#222;}
 .print-doc thead{display:table-header-group;}
 .print-doc tr{page-break-inside:avoid;}
+.print-doc .pd-cmt{margin:9pt 0 0;page-break-inside:avoid;}
+.print-doc .pd-cmt-h{display:flex;justify-content:space-between;font-size:10pt;font-weight:600;
+  border-bottom:1px solid #bbb;padding-bottom:2pt;margin-bottom:3pt;}
+.print-doc .pd-cmt-h .meta{font-weight:400;color:#333;}
+.print-doc .pd-cmt-t{font-size:9.5pt;line-height:1.7;text-align:justify;}
 </style>
 </head>
 <body>
@@ -489,6 +499,7 @@ const NAV_TABS = [
   { key: 'items', label: '考核细则', roles: ['read', 'entry', 'edit', 'admin'] },
   { key: 'rectify', label: '整改台账', roles: ['entry', 'edit', 'admin'] },
   { key: 'awards', label: '评优名单', roles: ['admin'] },
+  { key: 'comments', label: '学期评语', roles: ['edit', 'admin'] },
   { key: 'users', label: '账号权限', roles: ['admin'] },
   { key: 'terms', label: '学期管理', roles: ['admin'] },
   { key: 'audit', label: '审计日志', roles: ['admin'] },
@@ -597,7 +608,11 @@ const Local = {
   db: null,
   init(){
     const raw = localStorage.getItem(LS_KEY);
-    if (raw){ try { const d = JSON.parse(raw); if (d && d.users && d.users.length){ this.db = d; return; } } catch(e){} }
+    if (raw){ try { const d = JSON.parse(raw); if (d && d.users && d.users.length){
+      if (!d.comments) d.comments = [];
+      if (!d.seq) d.seq = {};
+      if (!d.seq.comments) d.seq.comments = d.comments.length;
+      this.db = d; return; } } catch(e){} }
     this.db = this.seed(); this.save();
   },
   save(){ try { localStorage.setItem(LS_KEY, JSON.stringify(this.db)); } catch(e){ toast('本地存储空间不足，请减少图片佐证', true); } },
@@ -605,8 +620,8 @@ const Local = {
   seed(){
     const rnd = mulberry32(20261209);
     const ts = nowISO();
-    const db = { seq: { users: 0, students: 0, terms: 0, records: 0, rect: 0, audit: 0, items: 0 },
-      users: [], students: [], categories: [], items: [], terms: [], records: [], rectifications: [], audit_logs: [],
+    const db = { seq: { users: 0, students: 0, terms: 0, records: 0, rect: 0, audit: 0, items: 0, comments: 0 },
+      users: [], students: [], categories: [], items: [], terms: [], records: [], rectifications: [], audit_logs: [], comments: [],
       settings: { class_name: '高二（3）班', initial_score: '100', warn_score: '80', danger_score: '60', cadre_limit: '10' } };
 
     DEMO_USERS.forEach(u => db.users.push({ id: ++db.seq.users, username: u.username, display_name: u.display_name,
@@ -883,6 +898,38 @@ const Local = {
       if (method === 'PATCH'){ Object.assign(d.settings, body); this.audit('settings_update', JSON.stringify(body)); this.save(); return {}; }
     }
 
+    if (p === '/comments'){
+      if (method === 'GET'){
+        const list = (d.comments || []).filter(c => c.term_id === termId);
+        const me = this.me();
+        return { comments: list.map(c => ({ ...c, updated_name: me ? me.display_name : '' })) };
+      }
+      if (method === 'PUT'){
+        const sid = Number(body.student_id), content = String(body.content || '').trim();
+        const tid = Number(body.term_id) || termId;
+        if (!sid || !content) throw new Error('评语不能为空');
+        const exist = d.comments.find(c => c.term_id === tid && c.student_id === sid);
+        const me = this.me();
+        if (exist){ exist.content = content; exist.source = body.source || 'manual'; exist.updated_at = nowISO(); }
+        else d.comments.push({ id: this.next('comments'), term_id: tid, student_id: sid, content,
+          source: body.source || 'manual', updated_by: me ? me.id : null, updated_at: nowISO() });
+        this.audit('comment_save', content.slice(0, 40)); this.save(); return { student_id: sid };
+      }
+    }
+    if (p === '/comments/batch' && method === 'POST'){
+      const me = this.me();
+      const tid = Number(body.term_id) || termId;
+      (body.rows || []).forEach(r => {
+        if (!r.student_id || !String(r.content || '').trim()) return;
+        const exist = d.comments.find(c => c.term_id === tid && c.student_id === Number(r.student_id));
+        if (exist){ exist.content = String(r.content).trim(); exist.source = r.source || 'auto'; exist.updated_at = nowISO(); }
+        else d.comments.push({ id: this.next('comments'), term_id: tid, student_id: Number(r.student_id),
+          content: String(r.content).trim(), source: r.source || 'auto', updated_by: me ? me.id : null, updated_at: nowISO() });
+      });
+      this.audit('comment_batch', (body.rows || []).length + ' 条'); this.save();
+      return { saved: (body.rows || []).length };
+    }
+
     if (p === '/rectifications'){
       const rows = d.rectifications.map(r => ({ ...r, student_name: (d.students.find(s => s.id === r.student_id) || {}).name || '' }));
       return { rectifications: rows.slice().sort((a, b) => a.status === b.status ? b.id - a.id : (a.status === 'pending' ? -1 : 1)) };
@@ -1152,6 +1199,7 @@ function render(){
   else if (r === 'item') renderItemStats();
   else if (r === 'rectify') renderRectify();
   else if (r === 'awards') renderAwards();
+  else if (r === 'comments') renderComments();
   else if (r === 'users') renderUsers();
   else if (r === 'terms') renderTerms();
   else if (r === 'settings') renderSettings();
@@ -1777,6 +1825,165 @@ async function renderAwards(){
   };
 
   build();
+}
+
+/* ===================== 学期评语 ===================== */
+function commentStats(recs){
+  const stat = {};
+  recs.forEach(r => {
+    const o = stat[r.student_id] = stat[r.student_id] || { plus: 0, minus: 0, cnt: 0, serious: 0, cat: {}, add: {}, sub: {} };
+    if (r.delta > 0){ o.plus += r.delta; o.add[r.item_name] = (o.add[r.item_name] || 0) + r.delta; }
+    else { o.minus += r.delta; o.sub[r.item_name] = (o.sub[r.item_name] || 0) + r.delta; }
+    o.cnt++;
+    o.cat[r.item_cat] = (o.cat[r.item_cat] || 0) + 1;
+    if (r.delta <= -10) o.serious++;
+  });
+  Object.keys(stat).forEach(k => {
+    const o = stat[k];
+    o.addTop = Object.keys(o.add).sort((a, b) => o.add[b] - o.add[a]).slice(0, 2);
+    o.subTop = Object.keys(o.sub).sort((a, b) => o.sub[a] - o.sub[b]).slice(0, 2);
+  });
+  return stat;
+}
+function buildCommentText(s, o, rank, total){
+  const cat = o.cat || {};
+  const parts = [];
+  parts.push(`${s.name}同学本学期操行分 ${s.score} 分，班级排名第 ${rank} 名（共 ${total} 人）。`);
+  if (o.plus > 0) parts.push(`累计加分 ${o.plus} 分${o.addTop && o.addTop.length ? '，主要来自「' + o.addTop.join('」「') + '」' : ''}，在班级事务与学习任务上表现积极。`);
+  else parts.push('本学期暂无加分记录，参与班级活动的主动性还有提升空间。');
+  if (o.minus < 0){
+    parts.push(`扣分合计 ${Math.abs(o.minus)} 分${o.subTop && o.subTop.length ? '，集中在「' + o.subTop.join('」「') + '」' : ''}。`);
+    const warn = [];
+    if ((cat['考勤'] || 0) >= 3) warn.push('迟到、早退次数偏多，时间观念需要加强');
+    if ((cat['作业'] || 0) >= 3) warn.push('作业完成情况不稳定，需要更细致');
+    if ((cat['纪律'] || 0) >= 3) warn.push('课堂纪律需要进一步约束自己');
+    if (o.serious > 0 && s.score < 85) warn.push('出现过单次扣 10 分及以上的违纪，需引以为戒');
+    if (warn.length) parts.push(warn.join('；') + '。');
+  } else parts.push('本学期没有扣分记录，自我约束较好。');
+  if (s.cadre) parts.push(`作为${s.cadre}，能承担班级职责${o.serious > 0 ? '，但自身示范作用仍需加强' : '，起到了较好的带头作用'}。`);
+  if (o.serious > 0 && s.score >= 85) parts.push('整体表现尚可，但本学期出现过单次扣 10 分及以上的违纪，需引以为戒，避免影响评优和后续发展。');
+  else if (s.score >= 105) parts.push('希望下学期保持状态，继续在班级中发挥示范作用。');
+  else if (s.score >= 95) parts.push('整体表现良好，若在细节上再用心一些，会更加出色。');
+  else if (s.score >= 85) parts.push('基本达到要求，建议针对薄弱环节制定小目标，逐步改进。');
+  else if (s.score >= 70) parts.push('需要引起重视，建议与家长沟通，共同督促改进。');
+  else parts.push('当前得分偏低，需认真反思并落实整改，尽快回到正常轨道。');
+  return parts.join('');
+}
+
+async function renderComments(){
+  const v = $('#view');
+  if (ROLE_RANK[S.me.role] < 3){ v.innerHTML = `<div class="panel"><div class="empty">只有「可修改」及以上账号能编辑评语</div></div>`; return; }
+  v.innerHTML = `<div class="panel"><div class="empty">加载中…</div></div>`;
+  const termName = (S.term && S.term.name) || '当前学期';
+  let recs = [], cmts = [];
+  try {
+    const [a, b] = await Promise.all([
+      request('GET', '/records?term=' + S.term.id),
+      request('GET', '/comments?term=' + S.term.id)
+    ]);
+    recs = a.records || []; cmts = b.comments || [];
+  } catch(e){
+    v.innerHTML = `<div class="panel"><div class="empty">读取评语失败：${esc(e.message)}<br/><br/>
+      如果提示 <b>no such table: comments</b>，请先在 D1 控制台执行 <b>schema-v2.sql</b>，再刷新本页。</div></div>`;
+    return;
+  }
+  const stat = commentStats(recs);
+  const map = {};
+  cmts.forEach(c => { map[c.student_id] = c; });
+  const ranked = S.scores.slice().sort((a, b) => b.score - a.score || a.no.localeCompare(b.no));
+  const rankOf = {}; ranked.forEach((s, i) => { rankOf[s.id] = i + 1; });
+  const total = ranked.length;
+  const draftOf = s => buildCommentText(s, stat[s.id] || {}, rankOf[s.id], total);
+  const writtenCount = ranked.filter(s => map[s.id] && map[s.id].content).length;
+
+  v.innerHTML = `
+    <div class="page-head"><div><h1>学期评语</h1>
+      <p>${esc(termName)} · 共 ${total} 人，已写 ${writtenCount} 人 · 规则自动生成，可逐条改写</p></div>
+      <div class="page-actions">
+        <button class="btn" id="cmtCsv">导出 CSV</button>
+        <button class="btn" id="cmtPrint">打印评语册</button>
+        <button class="btn primary" id="cmtGen">生成未写评语</button>
+      </div></div>
+    <div class="panel"><div class="tbl-wrap"><table class="tbl cmt-tbl" style="min-width:720px">
+      <thead><tr><th style="width:56px">名次</th><th style="width:88px">姓名</th><th style="width:120px" class="cmt-no-m">学号</th>
+        <th style="width:70px">总分</th><th class="cmt-no-m">评语</th><th style="width:86px">状态</th><th style="width:76px">操作</th></tr></thead>
+      <tbody>${ranked.map(s => { const c = map[s.id];
+        const txt = c && c.content ? c.content : '';
+        return `<tr><td class="num" style="color:var(--ink3)">${rankOf[s.id]}</td>
+          <td><b>${esc(s.name)}</b></td><td class="num cmt-no-m" style="color:var(--ink2)">${esc(s.no)}</td>
+          <td class="num" style="font-weight:700;color:${scoreColor(s.score)}">${s.score}</td>
+          <td class="cmt-no-m" style="color:${txt ? 'var(--ink2)' : 'var(--ink3)'};max-width:360px">${txt ? esc(txt.length > 52 ? txt.slice(0, 52) + '…' : txt) : '未填写'}</td>
+          <td><span class="tag" style="${txt ? 'background:var(--green-soft);color:var(--green)' : 'background:var(--amber-soft);color:var(--amber)'}">${txt ? '已写' : '未写'}</span></td>
+          <td><button class="btn sm" data-cmt="${s.id}">${txt ? '编辑' : '生成'}</button></td></tr>`; }).join('')}</tbody>
+    </table></div></div>
+    <div class="hintbox" style="margin-top:12px">生成依据：本学期加分/扣分、扣分项目与类别次数、班干部身份、总分排名。生成后是可编辑文本，不会自动覆盖你改过的内容。</div>`;
+
+  const openEditor = s => {
+    const exist = map[s.id];
+    const draft = exist && exist.content ? exist.content : draftOf(s);
+    openModal(`<div class="m-head"><div class="modal-head-title"><div class="m-title">${esc(s.name)} 的评语</div>
+        <div class="m-sub">${esc(s.no)} · 学期总分 ${s.score} · 班级第 ${rankOf[s.id]} 名</div></div>
+        <button class="close" data-close>✕</button></div>
+      <div class="m-body">
+        <textarea class="textarea" id="cmtText" style="min-height:190px;line-height:1.7">${esc(draft)}</textarea>
+        <div class="hintbox" style="margin-top:8px">建议 3–5 句：先给分数与排名，再讲加分亮点、扣分问题和改进方向。上限 2000 字。</div>
+      </div>
+      <div class="m-foot"><button class="btn" id="cmtRegen">按规则重新生成</button>
+        <span style="flex:1"></span>
+        <button class="btn" data-close>取消</button>
+        <button class="btn primary" id="cmtSave">保存评语</button></div>`);
+    $$('[data-close]').forEach(b => b.onclick = closeModal);
+    $('#cmtRegen').onclick = () => { $('#cmtText').value = draftOf(s); };
+    $('#cmtSave').onclick = async () => {
+      const content = $('#cmtText').value.trim();
+      if (!content){ toast('评语不能为空', true); return; }
+      $('#cmtSave').disabled = true;
+      try {
+        await request('PUT', '/comments', { term_id: S.term.id, student_id: s.id, content, source: 'manual' });
+        closeModal(); toast('评语已保存'); renderComments();
+      } catch(e){ toast(e.message, true); $('#cmtSave').disabled = false; }
+    };
+  };
+  $$('[data-cmt]').forEach(b => b.onclick = () => {
+    const s = S.scores.find(x => x.id === Number(b.dataset.cmt));
+    if (s) openEditor(s);
+  });
+
+  $('#cmtGen').onclick = async () => {
+    const todo = ranked.filter(s => !(map[s.id] && map[s.id].content));
+    if (!todo.length){ toast('所有学生都已有评语'); return; }
+    $('#cmtGen').disabled = true;
+    try {
+      const rows = todo.map(s => ({ student_id: s.id, content: draftOf(s), source: 'auto' }));
+      const r = await request('POST', '/comments/batch', { term_id: S.term.id, rows });
+      toast(`已生成 ${r.saved || rows.length} 条评语`);
+      renderComments();
+    } catch(e){ toast(e.message, true); $('#cmtGen').disabled = false; }
+  };
+
+  $('#cmtCsv').onclick = () => {
+    const lines = [['学号', '姓名', '学期总分', '班级排名', '状态', '评语'].map(csvCell).join(',')]
+      .concat(ranked.map(s => {
+        const c = map[s.id];
+        return [s.no, s.name, s.score, rankOf[s.id], c && c.content ? '已写' : '未写', (c && c.content) || ''].map(csvCell).join(',');
+      }));
+    download('学期评语_' + termName + '.csv', lines.join('\n'));
+  };
+
+  $('#cmtPrint').onclick = () => {
+    const list = ranked.filter(s => map[s.id] && map[s.id].content);
+    if (!list.length){ toast('还没有已保存的评语，先点「生成未写评语」', true); return; }
+    printDoc(`<div class="print-doc">
+      <div class="pd-head"><div class="pd-title">${esc(S.settings.class_name || '班级')} 学期评语</div>
+        <div class="pd-sub">${esc(termName)}</div></div>
+      <div class="pd-meta"><span>共 ${list.length} 人</span><span>生成时间：${printDateTime()}</span></div>
+      ${list.map(s => `<div class="pd-cmt">
+        <div class="pd-cmt-h"><span>${esc(s.name)}　<span style="font-weight:400">${esc(s.no)}</span></span>
+          <span class="meta">${s.score} 分 · 第 ${rankOf[s.id]} 名</span></div>
+        <div class="pd-cmt-t">${esc(map[s.id].content)}</div></div>`).join('')}
+      <div class="pd-sign"><span>班主任：______________</span><span>日期：______年____月____日</span></div>
+    </div>`);
+  };
 }
 
 /* ===================== 弹窗基础 ===================== */
