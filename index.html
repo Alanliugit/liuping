@@ -1902,6 +1902,7 @@ async function renderComments(){
       <div class="page-actions">
         <button class="btn" id="cmtCsv">导出 CSV</button>
         <button class="btn" id="cmtPrint">打印评语册</button>
+        <button class="btn" id="cmtRegenAll">重新生成全部</button>
         <button class="btn primary" id="cmtGen">生成未写评语</button>
       </div></div>
     <div class="panel"><div class="tbl-wrap"><table class="tbl cmt-tbl" style="min-width:720px">
@@ -1916,7 +1917,8 @@ async function renderComments(){
           <td><span class="tag" style="${txt ? 'background:var(--green-soft);color:var(--green)' : 'background:var(--amber-soft);color:var(--amber)'}">${txt ? '已写' : '未写'}</span></td>
           <td><button class="btn sm" data-cmt="${s.id}">${txt ? '编辑' : '生成'}</button></td></tr>`; }).join('')}</tbody>
     </table></div></div>
-    <div class="hintbox" style="margin-top:12px">生成依据：本学期加分/扣分、扣分项目与类别次数、班干部身份、总分排名。生成后是可编辑文本，不会自动覆盖你改过的内容。</div>`;
+    <div class="hintbox" style="margin-top:12px">生成依据：本学期加分/扣分、扣分项目与类别次数、班干部身份、总分排名。
+      「生成未写」只补空白；学生后来又加分扣分了，用「重新生成全部」按最新数据刷新，人工改过的默认保留。</div>`;
 
   const openEditor = s => {
     const exist = map[s.id];
@@ -1959,6 +1961,30 @@ async function renderComments(){
       toast(`已生成 ${r.saved || rows.length} 条评语`);
       renderComments();
     } catch(e){ toast(e.message, true); $('#cmtGen').disabled = false; }
+  };
+
+  $('#cmtRegenAll').onclick = () => {
+    const isManual = s => map[s.id] && map[s.id].source === 'manual' && map[s.id].content;
+    const keep = ranked.filter(isManual);
+    const autoList = ranked.filter(s => !isManual(s));
+    openModal(`<div class="m-head"><div class="modal-head-title"><div class="m-title">重新生成评语</div>
+        <div class="m-sub">${autoList.length} 条自动评语按最新数据刷新 · ${keep.length} 条人工修改默认保留</div></div>
+        <button class="close" data-close>✕</button></div>
+      <div class="m-body"><div class="hintbox">学生后来又加分、扣分了，用这里刷新后，分数、排名、加分与扣分项目都会更新为最新记录。人工改过的评语建议保留，避免把你的措辞覆盖掉。</div></div>
+      <div class="m-foot"><button class="btn" data-close>取消</button>
+        <button class="btn danger" id="cmtForceAll">全部覆盖（含人工）</button>
+        <button class="btn primary" id="cmtAutoOnly">刷新自动 ${autoList.length} 条</button></div>`, 'sm');
+    $$('[data-close]').forEach(b => b.onclick = closeModal);
+    const run = async list => {
+      if (!list.length){ toast('没有需要刷新的评语'); return; }
+      try {
+        const rows = list.map(s => ({ student_id: s.id, content: draftOf(s), source: 'auto' }));
+        const r = await request('POST', '/comments/batch', { term_id: S.term.id, rows });
+        closeModal(); toast(`已刷新 ${r.saved || rows.length} 条评语`); renderComments();
+      } catch(e){ toast(e.message, true); }
+    };
+    $('#cmtAutoOnly').onclick = () => run(autoList);
+    $('#cmtForceAll').onclick = () => run(ranked);
   };
 
   $('#cmtCsv').onclick = () => {
