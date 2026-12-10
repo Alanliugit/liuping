@@ -61,6 +61,7 @@ main{max-width:1240px;margin:0 auto;padding:18px 24px 110px;}
 .page-head{display:flex;align-items:flex-end;gap:12px;margin-bottom:14px;flex-wrap:wrap;}
 .page-head h1{font-size:19px;font-weight:700;margin:0;letter-spacing:-.3px;}
 .page-head p{margin:3px 0 0;font-size:12px;color:var(--ink3);}
+.page-head .ph-actions{margin-left:auto;display:flex;gap:8px;}
 .page-actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 1px 2px rgba(20,30,60,.03);overflow:hidden;}
 .panel-pad{padding:16px 18px;}
@@ -106,7 +107,18 @@ table.tbl{width:100%;border-collapse:collapse;min-width:560px;}
 .cell-actions{display:flex;gap:6px;justify-content:flex-end;}
 
 /* ================= 首页 ================= */
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px;}
+.stat-l{font-size:12px;color:var(--ink2);}
+.stat-v{font-size:26px;font-weight:650;line-height:1.25;letter-spacing:-.5px;}
+.stat-v.ok{color:#2f855a;}
+.stat-v.warn{color:var(--red);}
+.kv-list{display:flex;flex-direction:column;gap:8px;}
+.kv{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;font-size:12.5px;
+  padding:9px 12px;background:#fafbfe;border-radius:9px;line-height:1.7;}
+.kv b{white-space:nowrap;}
+.m-sec-t{font-size:12px;font-weight:650;color:var(--ink2);margin:10px 0 8px;}
+@media (max-width:720px){.tbl .svc-hide{display:none;} table.tbl.tbl-svc{min-width:0;} table.tbl.tbl-svc td,table.tbl.tbl-svc th{padding:9px 8px;}}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:12px 16px;display:flex;flex-direction:column;gap:2px;}
 .s-label{font-size:12px;color:var(--ink2);}
 .s-value{font-size:26px;font-weight:650;line-height:1.25;letter-spacing:-.5px;}
@@ -313,6 +325,7 @@ table.tbl{width:100%;border-collapse:collapse;min-width:560px;}
   .topbar-in{padding:9px 14px;}
   main{padding:14px 14px 110px;}
   .stats{grid-template-columns:repeat(2,1fr);}
+  .grid4{grid-template-columns:1fr 1fr;}
   .s-value{font-size:22px;}
   .search{flex:1 1 100%;}
   .tool-right{margin-left:0;width:100%;}
@@ -323,7 +336,7 @@ table.tbl{width:100%;border-collapse:collapse;min-width:560px;}
   .modal{max-height:92vh;}
   .item-row{grid-template-columns:1fr auto auto;row-gap:4px;padding:10px 12px;}
   .ir-unit,.ir-owner{display:none;}
-  .grid2,.grid3{grid-template-columns:1fr;}
+  .grid2,.grid3,.grid4{grid-template-columns:1fr;}
   .nav{top:57px;}
   .page-actions{margin-left:0;width:100%;}
   .item-list{max-height:none;}
@@ -500,6 +513,7 @@ const NAV_TABS = [
   { key: 'rectify', label: '整改台账', roles: ['entry', 'edit', 'admin'] },
   { key: 'awards', label: '评优名单', roles: ['admin'] },
   { key: 'comments', label: '学期评语', roles: ['edit', 'admin'] },
+  { key: 'services', label: '公共服务', roles: ['read', 'entry', 'edit', 'admin'] },
   { key: 'users', label: '账号权限', roles: ['admin'] },
   { key: 'terms', label: '学期管理', roles: ['admin'] },
   { key: 'audit', label: '审计日志', roles: ['admin'] },
@@ -610,8 +624,14 @@ const Local = {
     const raw = localStorage.getItem(LS_KEY);
     if (raw){ try { const d = JSON.parse(raw); if (d && d.users && d.users.length){
       if (!d.comments) d.comments = [];
+      if (!d.service_logs) d.service_logs = [];
+      if (!d.service_carry) d.service_carry = [];
+      if (!d.links) d.links = [];
       if (!d.seq) d.seq = {};
       if (!d.seq.comments) d.seq.comments = d.comments.length;
+      if (!d.seq.service) d.seq.service = d.service_logs.length;
+      if (d.settings && d.settings.service_ratio == null) d.settings.service_ratio = '1';
+      if (d.settings && d.settings.service_alert == null) d.settings.service_alert = '5';
       this.db = d; return; } } catch(e){} }
     this.db = this.seed(); this.save();
   },
@@ -620,9 +640,11 @@ const Local = {
   seed(){
     const rnd = mulberry32(20261209);
     const ts = nowISO();
-    const db = { seq: { users: 0, students: 0, terms: 0, records: 0, rect: 0, audit: 0, items: 0, comments: 0 },
+    const db = { seq: { users: 0, students: 0, terms: 0, records: 0, rect: 0, audit: 0, items: 0, comments: 0, service: 0 },
       users: [], students: [], categories: [], items: [], terms: [], records: [], rectifications: [], audit_logs: [], comments: [],
-      settings: { class_name: '高二（3）班', initial_score: '100', warn_score: '80', danger_score: '60', cadre_limit: '10' } };
+      service_logs: [], service_carry: [], links: [],
+      settings: { class_name: '高二（3）班', initial_score: '100', warn_score: '80', danger_score: '60', cadre_limit: '10',
+        service_start_date: `${new Date().getFullYear()}-09-01`, service_ratio: '1', service_alert: '5' } };
 
     DEMO_USERS.forEach(u => db.users.push({ id: ++db.seq.users, username: u.username, display_name: u.display_name,
       role: u.role, can_edit_score: u.can_edit_score, status: 'active', pwd: '123456', created_at: ts }));
@@ -673,6 +695,26 @@ const Local = {
     return db;
   },
   me(){ const id = Number(localStorage.getItem(LS_SESSION)); return this.db.users.find(u => u.id === id && u.status === 'active') || null; },
+  svcSummary(termId){
+    const d = this.db;
+    const start = d.settings.service_start_date || '';
+    const ratio = Math.max(1, Number(d.settings.service_ratio) || 1);
+    const pts = {}, done = {}, carry = {};
+    d.records.filter(r => r.term_id === termId && !r.voided && r.delta < 0 && (!start || r.occur_date >= start))
+      .forEach(r => { pts[r.student_id] = (pts[r.student_id] || 0) + (-r.delta); });
+    (d.service_logs || []).filter(l => l.term_id === termId && !l.voided)
+      .forEach(l => { done[l.student_id] = (done[l.student_id] || 0) + l.count; });
+    (d.service_carry || []).filter(c => c.term_id === termId)
+      .forEach(c => { carry[c.student_id] = c.count; });
+    const ids = Array.from(new Set([...Object.keys(pts), ...Object.keys(done), ...Object.keys(carry)].map(Number)));
+    return ids.map(id => {
+      const p = pts[id] || 0, c = carry[id] || 0, dn = done[id] || 0;
+      const owed = Math.ceil(p / ratio);
+      const need = owed + c;
+      return { student_id: id, pts: p, owed, carry: c, done: dn,
+        remaining: Math.max(0, need - dn), extra: Math.max(0, dn - need) };
+    });
+  },
   scoreRows(termId){
     const initial = Number(this.db.settings.initial_score) || 100;
     const today = todayStr();
@@ -702,7 +744,17 @@ const Local = {
     if (p === '/logout'){ localStorage.removeItem(LS_SESSION); return {}; }
     if (p === '/me'){
       const u = this.me(); if (!u) throw new Error('未登录');
-      return { id: u.id, username: u.username, displayName: u.display_name, role: u.role, canEditScore: !!u.can_edit_score };
+      const link = d.links.find(x => x.user_id === u.id);
+      return { id: u.id, username: u.username, displayName: u.display_name, role: u.role,
+        canEditScore: !!u.can_edit_score, studentId: link ? link.student_id : 0 };
+    }
+    if (p === '/me/link'){
+      const u = this.me(); if (!u) throw new Error('未登录');
+      const sid = Number(body.studentId) || 0;
+      if (sid && !d.students.some(x => x.id === sid)) throw new Error('学生不存在');
+      d.links = d.links.filter(x => x.user_id !== u.id);
+      if (sid) d.links.push({ user_id: u.id, student_id: sid, created_at: nowISO() });
+      this.save(); return { studentId: sid };
     }
     if (p === '/bootstrap'){
       const cur = d.terms.find(t => t.is_current) || d.terms[0];
@@ -850,6 +902,55 @@ const Local = {
       this.audit('record_void', r.item_name + ' ' + r.delta); this.save(); return {};
     }
 
+
+    if (p === '/services'){
+      const cfg = { start: d.settings.service_start_date || '',
+        ratio: Math.max(1, Number(d.settings.service_ratio) || 1),
+        alert: Math.max(1, Number(d.settings.service_alert) || 5) };
+      return { start: cfg.start, ratio: cfg.ratio, alert: cfg.alert, rows: this.svcSummary(termId) };
+    }
+    if (p === '/service-logs'){
+      if (method === 'GET'){
+        const logs = (d.service_logs || []).filter(l => l.term_id === termId).map(l => ({ ...l,
+          student_name: (d.students.find(x => x.id === l.student_id) || {}).name || '',
+          student_no: (d.students.find(x => x.id === l.student_id) || {}).no || '',
+          creator_name: (d.users.find(x => x.id === l.created_by) || {}).display_name || '' }))
+          .sort((a, b) => (b.served_at + b.id).localeCompare(a.served_at + a.id));
+        return { logs };
+      }
+      if (method === 'POST'){
+        const me = this.me();
+        if (!me || ROLE_RANK[me.role] < 2) throw new Error('只读账号不能登记');
+        const sid = Number(body.student_id), cnt = Math.round(Number(body.count) || 1);
+        const content = String(body.content || '').trim();
+        if (!sid) throw new Error('缺少学生');
+        if (cnt < 1 || cnt > 5) throw new Error('单次登记 1–5 次');
+        if (!content) throw new Error('请填写服务内容');
+        const link = (d.links || []).find(x => x.user_id === me.id);
+        if (link && Number(link.student_id) === sid) throw new Error('班干部不能给自己登记，请找老师或另一名班干部核销');
+        d.service_logs.push({ id: this.next('service'), term_id: termId, student_id: sid, count: cnt,
+          served_at: body.served_at || todayStr(), place: body.place || '', content,
+          hours: body.hours === '' || body.hours == null ? null : Number(body.hours),
+          note: body.note || '', verifier_name: body.verifier_name || me.display_name,
+          created_by: me.id, created_at: nowISO(), voided: 0, voided_reason: '' });
+        this.audit('service_add', content.slice(0, 40) + ' +' + cnt + ' 次'); this.save();
+        return { saved: cnt };
+      }
+    }
+    if (p === '/service-logs/void' && method === 'POST'){
+      const me = this.me();
+      if (!me || ROLE_RANK[me.role] < 3) throw new Error('仅可修改及以上可作废');
+      const id = Number(body.id), reason = String(body.reason || '').trim();
+      const log = d.service_logs.find(l => l.id === id);
+      if (!log) throw new Error('记录不存在');
+      if (log.voided) throw new Error('该记录已作废');
+      if (!reason) throw new Error('作废必须填写理由');
+      log.voided = 1; log.voided_reason = reason; log.voided_by = me.id;
+      this.audit('service_void', reason.slice(0, 40)); this.save(); return {};
+    }
+    if (p === '/service-carry'){
+      return { carry: (d.service_carry || []).filter(c => c.term_id === termId) };
+    }
     if (p === '/terms'){
       if (method === 'GET') return { terms: d.terms.map(t => ({ ...t, isCurrent: !!t.is_current })) };
       if (method === 'POST'){
@@ -866,8 +967,21 @@ const Local = {
     }
     if ((m = p.match(/^\/terms\/(\d+)\/activate$/))){
       const id = Number(m[1]);
+      const cur = d.terms.find(t => t.is_current);
+      const target = d.terms.find(t => t.id === id);
       d.terms.forEach(t => { t.is_current = t.id === id ? 1 : 0; });
-      this.audit('term_activate', String(id)); this.save(); return {};
+      let carried = 0;
+      if (cur && cur.id !== id && target && target.start_date && cur.start_date && target.start_date > cur.start_date){
+        const rows = this.svcSummary(cur.id).filter(o => o.remaining > 0);
+        rows.forEach(o => {
+          const ex = d.service_carry.find(c => c.term_id === id && c.student_id === o.student_id);
+          if (ex){ ex.count = o.remaining; ex.from_term_id = cur.id; }
+          else d.service_carry.push({ id: ++d.seq.service, term_id: id, student_id: o.student_id,
+            count: o.remaining, from_term_id: cur.id, created_at: nowISO(), created_by: this.me() ? this.me().id : null });
+        });
+        carried = rows.length;
+      }
+      this.audit('term_activate', String(id)); this.save(); return { carried };
     }
 
     if (p === '/users'){
@@ -1200,6 +1314,7 @@ function render(){
   else if (r === 'rectify') renderRectify();
   else if (r === 'awards') renderAwards();
   else if (r === 'comments') renderComments();
+  else if (r === 'services') renderServices();
   else if (r === 'users') renderUsers();
   else if (r === 'terms') renderTerms();
   else if (r === 'settings') renderSettings();
@@ -2009,6 +2124,285 @@ async function renderComments(){
         <div class="pd-cmt-t">${esc(map[s.id].content)}</div></div>`).join('')}
       <div class="pd-sign"><span>班主任：______________</span><span>日期：______年____月____日</span></div>
     </div>`);
+  };
+}
+
+
+/* ===================== 公共服务（欠次台账） ===================== */
+const SVC_PRESETS = ['打扫教室', '擦黑板/整理讲台', '包干区保洁', '整理书柜', '倒垃圾', '搬发作业本', '课间秩序值守', '校运会/活动服务'];
+
+function svcSelfBlocked(st){
+  return S.me && S.me.studentId && Number(S.me.studentId) === Number(st.id);
+}
+
+async function renderServices(){
+  const v = $('#view');
+  v.innerHTML = '<div class="panel panel-pad" style="color:var(--ink3)">正在加载公共服务台账…</div>';
+  const isAdmin = S.me.role === 'admin';
+  const canEntry = ROLE_RANK[S.me.role] >= 2;
+  let cfg = null, logs = [], err = '';
+  try {
+    const [a, b] = await Promise.all([
+      request('GET', '/services?term=' + S.term.id),
+      request('GET', '/service-logs?term=' + S.term.id)
+    ]);
+    cfg = a; logs = b.logs || [];
+  } catch (e) { err = e.message || String(e); }
+
+  if (!cfg) {
+    v.innerHTML = `<div class="page-head"><div><h1>公共服务</h1><p>扣分折算公共服务次数 · 服务不加分</p></div></div>
+      <div class="panel panel-pad"><div class="empty"><div class="empty-ico">⚙️</div>
+      <div class="empty-t">公共服务功能还没启用</div>
+      <div class="empty-s">数据库缺少 service_logs 等表，请先在 Cloudflare D1 控制台执行 <b>schema-v3.sql</b>，然后刷新本页。</div>
+      <div class="empty-s" style="color:var(--ink3);margin-top:6px">${esc(err)}</div></div></div>`;
+    return;
+  }
+
+  // 起算日期为空时，管理员首次进入自动写为今天
+  if (isAdmin && !cfg.start) {
+    try {
+      await request('PATCH', '/settings', { service_start_date: todayStr() });
+      cfg.start = todayStr(); S.settings.service_start_date = cfg.start;
+    } catch (e) {}
+  }
+
+  const sumMap = {};
+  (cfg.rows || []).forEach(r => { sumMap[r.student_id] = r; });
+  const list = S.scores.map(st => {
+    const o = sumMap[st.id] || { pts: 0, owed: 0, carry: 0, done: 0, remaining: 0, extra: 0 };
+    return Object.assign({}, st, { svc: o });
+  }).sort((a, b) => (b.svc.remaining - a.svc.remaining) || (a.score - b.score) || a.name.localeCompare(b.name, 'zh'));
+
+  const lastMap = {};
+  logs.filter(l => !l.voided).forEach(l => {
+    if (!lastMap[l.student_id] || String(l.served_at) > String(lastMap[l.student_id])) lastMap[l.student_id] = l.served_at;
+  });
+
+  const totalOwed = list.reduce((a, x) => a + x.svc.owed + x.svc.carry, 0);
+  const totalDone = list.reduce((a, x) => a + Math.min(x.svc.done, x.svc.owed + x.svc.carry), 0);
+  const totalLeft = list.reduce((a, x) => a + x.svc.remaining, 0);
+  const headCount = list.filter(x => x.svc.remaining > 0).length;
+
+  const stat = (label, val, cls) => `<div class="stat"><div class="stat-l">${label}</div><div class="stat-v ${cls || ''}">${val}</div></div>`;
+
+  v.innerHTML = `
+    <div class="page-head">
+      <div><h1>公共服务</h1><p>每扣 ${cfg.ratio} 分 ≈ 1 次公共服务（不抵扣加分） · 起算 ${cfg.start || '未设置'}</p></div>
+      <div class="ph-actions">
+        ${canEntry ? `<button class="btn primary" id="svcBatch">批量登记</button>` : ''}
+        ${isAdmin ? `<button class="btn" id="svcRoll">上学期结转</button>` : ''}
+      </div>
+    </div>
+    <div class="stats">${stat('应做总次数', totalOwed)}${stat('已完成', totalDone, 'ok')}${stat('还欠次数', totalLeft, totalLeft ? 'warn' : 'ok')}${stat('待服务人数', headCount, headCount ? 'warn' : 'ok')}</div>
+
+    ${isAdmin ? `<div class="panel panel-pad" style="margin-bottom:14px">
+      <div class="f-label"><span>折算与提醒设置</span><span class="hint">起算日期之前的扣分不计入；改基数只影响统计</span></div>
+      <div class="grid4">
+        <div><div class="f-label">起算日期</div><input class="input" type="date" id="svcStart" value="${esc(cfg.start || '')}" /></div>
+        <div><div class="f-label">折算基数（扣 N 分 = 1 次）</div><input class="input" type="number" min="1" step="1" id="svcRatio" value="${cfg.ratio}" /></div>
+        <div><div class="f-label">提醒阈值（剩余 ≥ N 次）</div><input class="input" type="number" min="1" step="1" id="svcAlert" value="${cfg.alert}" /></div>
+        <div><div class="f-label">操作</div><button class="btn primary" id="svcSaveCfg" style="width:100%;height:36px">保存设置</button></div>
+      </div>
+    </div>` : ''}
+
+    ${canEntry && S.me.role !== 'admin' && !S.me.studentId ? `<div class="panel panel-pad" style="margin-bottom:14px;border-left:3px solid var(--warn,#e0a13a)">
+      <div class="f-label"><span>先绑定“我是哪位学生”</span><span class="hint">绑定后系统才能阻止你给自己登记</span></div>
+      <div class="grid2">
+        <div><select class="select" id="svcSelf"><option value="0">我不是学生 / 暂不绑定</option>
+          ${(S.scores.length ? S.scores : S.students).map(st => `<option value="${st.id}">${esc(st.no)} ${esc(st.name)}</option>`).join('')}</select></div>
+        <div><button class="btn" id="svcBind" style="width:100%;height:36px">保存绑定</button></div>
+      </div>
+    </div>` : ''}
+
+    <div class="panel"><div class="tbl-wrap"><table class="tbl tbl-svc">
+      <thead><tr>
+        ${canEntry ? '<th style="width:34px"><input type="checkbox" id="svcAll" /></th>' : ''}
+        <th>学生</th><th class="svc-hide">扣分合计</th><th class="svc-hide">应做次数</th><th class="svc-hide">已完成</th><th>还欠</th><th class="svc-hide">最近服务</th><th style="text-align:right">操作</th>
+      </tr></thead>
+      <tbody>${list.map(st => {
+        const o = st.svc, blocked = svcSelfBlocked(st);
+        const needTxt = o.owed + (o.carry ? `<span class="tag" style="margin-left:4px">结转 ${o.carry}</span>` : '');
+        const doneTxt = o.done + (o.extra ? `<span class="hint" style="margin-left:3px">+${o.extra}</span>` : '');
+        const remTxt = o.remaining > 0
+          ? `<b style="color:var(--danger,#d9534f);font-size:15px">${o.remaining}</b>${o.remaining >= cfg.alert ? '<span class="tag down" style="margin-left:4px">优先</span>' : ''}`
+          : (o.owed + o.carry === 0 && o.done === 0 ? `<span class="hint">无需服务</span>` : `<span class="tag up">已结清</span>`);
+        return `<tr>
+          ${canEntry ? `<td><input type="checkbox" class="svcPick" value="${st.id}" ${o.remaining > 0 && !blocked ? '' : 'disabled'} /></td>` : ''}
+          <td><b>${esc(st.name)}</b>${st.cadre ? `<span class="tag" style="margin-left:5px">${esc(st.cadre)}</span>` : ''}
+            <div class="hint num">${esc(st.no)}</div></td>
+          <td class="num svc-hide">${o.pts ? '−' + o.pts : '0'}</td>
+          <td class="num svc-hide">${needTxt}</td>
+          <td class="num svc-hide">${doneTxt}</td>
+          <td>${remTxt}</td>
+          <td class="num svc-hide" style="color:var(--ink3)">${lastMap[st.id] ? esc(lastMap[st.id]) : '—'}</td>
+          <td><div class="cell-actions" style="justify-content:flex-end">
+            ${canEntry ? `<button class="btn sm ${blocked ? '' : 'primary'}" data-reg="${st.id}" ${blocked ? 'disabled title="不能给自己登记"' : ''}>登记</button>` : ''}
+            <button class="btn sm" data-sdetail="${st.id}">明细</button>
+          </div></td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table></div></div>
+    <div class="hint" style="margin-top:10px;line-height:1.9">
+      说明：扣分发生日起算，加分不抵扣；学期末未完成次数在切换学期时自动结转到下学期；完成登记不强制拍照，由老师或另一名班干部核销；作废记录不计入已完成。
+    </div>`;
+
+  if (isAdmin) {
+    $('#svcSaveCfg').onclick = async () => {
+      const start = $('#svcStart').value, ratio = Number($('#svcRatio').value), alert = Number($('#svcAlert').value);
+      if (ratio < 1) return toast('折算基数至少为 1', true);
+      try {
+        await request('PATCH', '/settings', { service_start_date: start, service_ratio: String(ratio), service_alert: String(alert) });
+        Object.assign(S.settings, { service_start_date: start, service_ratio: String(ratio), service_alert: String(alert) });
+        toast('设置已保存'); renderServices();
+      } catch (e) { toast(e.message, true); }
+    };
+    $('#svcRoll').onclick = () => {
+      const cur = S.term;
+      const prev = S.terms.filter(t => t.id !== cur.id && t.start_date && (!cur.start_date || t.start_date < cur.start_date))
+        .sort((a, b) => String(b.start_date).localeCompare(String(a.start_date)))[0];
+      if (!prev) return toast('没有更早的学期可结转', true);
+      confirmBox('结转未完成次数', `把「${prev.name}」还欠的次数结转到「${cur.name}」？已结转过的会覆盖为最新值。`, async () => {
+        try { const d = await request('POST', '/service-carry/roll', { from: prev.id, to: cur.id });
+          toast('已结转 ' + (d.carried || 0) + ' 人'); renderServices();
+        } catch (e) { toast(e.message, true); }
+      });
+    };
+  }
+
+  if (canEntry && S.me.role !== 'admin' && !S.me.studentId && $('#svcBind')) {
+    $('#svcBind').onclick = async () => {
+      try { const d = await request('POST', '/me/link', { studentId: Number($('#svcSelf').value) || 0 });
+        S.me.studentId = d.studentId; toast(d.studentId ? '已绑定' : '已取消绑定'); renderServices();
+      } catch (e) { toast(e.message, true); }
+    };
+  }
+
+  $$('[data-reg]').forEach(b => b.onclick = () => {
+    const st = list.find(x => x.id === Number(b.dataset.reg)); if (!st) return;
+    openServiceRegister([st]);
+  });
+  $$('[data-sdetail]').forEach(b => b.onclick = () => {
+    const st = list.find(x => x.id === Number(b.dataset.sdetail)); if (!st) return;
+    openServiceDetail(st);
+  });
+
+  const pickAll = $('#svcAll');
+  const picks = () => $$('.svcPick').filter(c => c.checked);
+  if (pickAll) pickAll.onchange = () => $$('.svcPick').forEach(c => { if (!c.disabled) c.checked = pickAll.checked; });
+  if ($('#svcBatch')) $('#svcBatch').onclick = () => {
+    const ids = picks().map(c => Number(c.value));
+    if (!ids.length) return toast('先勾选要登记的学生', true);
+    openServiceRegister(list.filter(x => ids.includes(x.id)));
+  };
+}
+
+function openServiceRegister(students){
+  const multi = students.length > 1;
+  const names = students.map(s => s.name).join('、');
+  const sub = multi ? `共 ${students.length} 人：${names.length > 40 ? names.slice(0, 40) + '…' : names}` : `${students[0].no} · 当前还欠 ${students[0].svc.remaining} 次`;
+  openModal(`
+    <div class="m-head"><div class="m-who"><span class="n">登记公共服务</span><span class="s">${esc(sub)}</span></div>
+      <button class="close" data-close>✕</button></div>
+    <div class="m-body" style="padding:6px 22px 4px">
+      <div class="grid3">
+        <div><div class="f-label">服务日期</div><input class="input" type="date" id="svcDate" value="${todayStr()}" /></div>
+        <div><div class="f-label">${multi ? '每人次数' : '本次次数'}</div><input class="input" type="number" id="svcCount" min="1" max="5" step="1" value="1" /></div>
+        <div><div class="f-label">时长（小时，选填）</div><input class="input" type="number" id="svcHours" min="0" step="0.5" placeholder="如 0.5" /></div>
+      </div>
+      <div style="margin-top:12px"><div class="f-label">服务内容 <span class="hint">必填</span></div>
+        <input class="input" id="svcContent" list="svcPresetList" placeholder="如：打扫教室" />
+        <datalist id="svcPresetList">${SVC_PRESETS.map(x => `<option value="${x}"></option>`).join('')}</datalist>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${SVC_PRESETS.map((x, i) => `<button class="btn sm" data-preset="${i}">${x}</button>`).join('')}</div>
+      </div>
+      <div class="grid3" style="margin-top:12px">
+        <div><div class="f-label">地点（选填）</div><input class="input" id="svcPlace" placeholder="如：教学楼三层" /></div>
+        <div><div class="f-label">核销人（选填）</div><input class="input" id="svcVerify" placeholder="默认你自己" /></div>
+        <div><div class="f-label">备注（选填）</div><input class="input" id="svcNote" /></div>
+      </div>
+    </div>
+    <div class="m-foot"><button class="btn" data-close>取消</button>
+      <button class="btn primary" id="svcSave">${multi ? '批量登记' : '保存登记'}</button></div>`);
+  $$('[data-close]').forEach(b => b.onclick = closeModal);
+  $$('[data-preset]').forEach(b => b.onclick = () => { $('#svcContent').value = SVC_PRESETS[Number(b.dataset.preset)]; });
+  $('#svcSave').onclick = async () => {
+    const count = Math.round(Number($('#svcCount').value) || 1);
+    const content = $('#svcContent').value.trim();
+    if (count < 1 || count > 5) return toast('次数请填 1–5', true);
+    if (!content) return toast('请填写服务内容', true);
+    const payload = { term: S.term.id, count, served_at: $('#svcDate').value || todayStr(), content,
+      place: $('#svcPlace').value.trim(), verifier_name: $('#svcVerify').value.trim(),
+      hours: $('#svcHours').value === '' ? null : Number($('#svcHours').value), note: $('#svcNote').value.trim() };
+    const btn = $('#svcSave'); btn.disabled = true; btn.textContent = '保存中…';
+    let done = 0;
+    try {
+      for (const st of students) {
+        await request('POST', '/service-logs', Object.assign({}, payload, { student_id: st.id }));
+        done++;
+      }
+      closeModal(); toast(`已登记 ${done} 人`); renderServices();
+    } catch (e) {
+      btn.disabled = false; btn.textContent = '重试';
+      toast(`已登记 ${done}/${students.length}：${e.message}`, true);
+      if (done) renderServices();
+    }
+  };
+}
+
+async function openServiceDetail(st){
+  openModal('<div class="m-body" style="padding:24px;color:var(--ink3)">加载中…</div>');
+  let logs = [], recs = [];
+  try {
+    const [a, b] = await Promise.all([
+      request('GET', '/service-logs?term=' + S.term.id),
+      request('GET', '/records?student=' + st.id + '&term=' + S.term.id)
+    ]);
+    logs = (a.logs || []).filter(l => l.student_id === st.id);
+    recs = (b.records || []).filter(r => r.delta < 0);
+  } catch (e) { openModal(`<div class="m-body" style="padding:24px">加载失败：${esc(e.message)}</div>`); return; }
+
+  const o = st.svc;
+  const canVoid = ROLE_RANK[S.me.role] >= 3;
+  const negList = recs.filter(r => !r.voided).map(r => `<div class="kv"><span>${esc(r.occur_date)} · ${esc(r.item_name)}</span><b class="num">−${Math.abs(r.delta)}</b></div>`).join('')
+    || '<div class="hint">本段区间没有扣分记录</div>';
+  const logList = logs.map(l => `<div class="kv" style="${l.voided ? 'opacity:.55' : ''}">
+      <span><b>${esc(l.served_at)}</b> · ${esc(l.content)} <span class="hint">${l.count} 次${l.place ? ' · ' + esc(l.place) : ''}${l.verifier_name ? ' · 核销 ' + esc(l.verifier_name) : ''}</span>
+      ${l.voided ? `<span class="tag" style="margin-left:6px">已作废${l.voided_reason ? '：' + esc(l.voided_reason) : ''}</span>` : ''}</span>
+      <span style="display:flex;gap:6px;align-items:center"><b class="num">+${l.count}</b>
+      ${canVoid && !l.voided ? `<button class="btn sm" data-void="${l.id}">作废</button>` : ''}</span></div>`).join('')
+    || '<div class="hint">还没有服务记录</div>';
+
+  openModal(`
+    <div class="m-head"><div class="m-who"><span class="n">${esc(st.name)} · 公共服务明细</span>
+      <span class="s">${esc(st.no)} · 应做 ${o.owed + o.carry} 次 · 已完成 ${o.done} 次 · 还欠 ${o.remaining} 次</span></div>
+      <button class="close" data-close>✕</button></div>
+    <div class="m-body" style="padding:4px 22px 18px">
+      <div class="m-sec-t">完成记录</div>
+      <div class="kv-list">${logList}</div>
+      <div class="m-sec-t" style="margin-top:16px">扣分来源（起算日之后）</div>
+      <div class="kv-list">${negList}</div>
+      <div class="hint" style="margin-top:12px">公共服务只用于抵扣欠次，不改变操行分。</div>
+    </div>
+    <div class="m-foot"><button class="btn" data-close>关闭</button></div>`);
+  $$('[data-close]').forEach(b => b.onclick = closeModal);
+  $$('[data-void]').forEach(b => b.onclick = () => openServiceVoid(Number(b.dataset.void), st));
+}
+
+function openServiceVoid(id, st){
+  openModal(`
+    <div class="m-head"><div class="m-who"><span class="n">作废服务记录</span><span class="s">作废后这次服务不再计入已完成</span></div>
+      <button class="close" data-close>✕</button></div>
+    <div class="m-body" style="padding:10px 22px 6px">
+      <div class="f-label">作废理由 <span class="hint">必填，会记入操作日志</span></div>
+      <textarea class="input" id="svcVoidReason" rows="3" placeholder="如：重复登记 / 实际未完成"></textarea>
+    </div>
+    <div class="m-foot"><button class="btn" data-close>取消</button>
+      <button class="btn danger" id="svcVoidOk">确认作废</button></div>`, 'sm');
+  $$('[data-close]').forEach(b => b.onclick = closeModal);
+  $('#svcVoidOk').onclick = async () => {
+    const reason = $('#svcVoidReason').value.trim();
+    if (!reason) return toast('请填写作废理由', true);
+    try { await request('POST', '/service-logs/void', { id, reason }); closeModal(); toast('已作废'); renderServices(); }
+    catch (e) { toast(e.message, true); }
   };
 }
 
