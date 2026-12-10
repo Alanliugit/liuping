@@ -157,7 +157,7 @@ CREATE INDEX IF NOT EXISTS idx_records_term_date    ON records (term_id, occur_d
 CREATE INDEX IF NOT EXISTS idx_sessions_user        ON sessions (user_id);
 
 
-
+-- ---------- 学期评语 ----------
 CREATE TABLE IF NOT EXISTS comments (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
   term_id     INTEGER NOT NULL,
@@ -170,3 +170,43 @@ CREATE TABLE IF NOT EXISTS comments (
 );
 
 CREATE INDEX IF NOT EXISTS idx_comments_term ON comments (term_id);
+
+
+-- ---------- 公共服务 ----------
+CREATE TABLE IF NOT EXISTS service_logs (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  term_id       INTEGER NOT NULL,
+  student_id    INTEGER NOT NULL,
+  count         INTEGER NOT NULL DEFAULT 1,
+  served_at     TEXT NOT NULL,
+  place         TEXT,
+  content       TEXT NOT NULL,
+  hours         REAL,
+  note          TEXT,
+  verifier_name TEXT,
+  created_by    INTEGER,
+  created_at    TEXT NOT NULL,
+  voided        INTEGER NOT NULL DEFAULT 0,
+  voided_by     INTEGER,
+  voided_reason TEXT
+);
+
+CREATE TABLE IF NOT EXISTS service_carry (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  term_id     INTEGER NOT NULL,
+  student_id  INTEGER NOT NULL,
+  count       INTEGER NOT NULL DEFAULT 0,
+  from_term_id INTEGER,
+  created_at  TEXT NOT NULL,
+  created_by  INTEGER,
+  UNIQUE (term_id, student_id)
+);
+
+CREATE TABLE IF NOT EXISTS user_student_links (
+  user_id     INTEGER PRIMARY KEY,
+  student_id  INTEGER NOT NULL,
+  created_at  TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_service_logs_term ON service_logs (term_id, student_id, voided);
+CREATE INDEX IF NOT EXISTS idx_service_carry_term ON service_carry (term_id);
