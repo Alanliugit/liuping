@@ -20,4 +20,3 @@ database_id = "81b7e280-e62c-488f-92ea-e8bff8f4d733"
 [[r2_buckets]]
 binding = "BUCKET"
 bucket_name = "class-evidence"
-#（注：内容由AI生成）
