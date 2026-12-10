@@ -328,6 +328,31 @@ table.tbl{width:100%;border-collapse:collapse;min-width:560px;}
   .page-actions{margin-left:0;width:100%;}
   .item-list{max-height:none;}
 }
+
+/* ================= 打印（周报 / 评优名单） ================= */
+#printSheet{display:none;}
+@media print{
+  body > *{display:none !important;}
+  #printSheet{display:block !important;}
+  @page{size:A4 portrait;margin:12mm 10mm;}
+  html,body{background:#fff !important;}
+}
+.print-doc{color:#000;font-size:11.5pt;line-height:1.5;
+  font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",serif;}
+.print-doc .pd-head{text-align:center;margin-bottom:8pt;}
+.print-doc .pd-title{font-size:17pt;font-weight:700;letter-spacing:.6pt;}
+.print-doc .pd-sub{font-size:10pt;color:#333;margin-top:3pt;}
+.print-doc .pd-meta{display:flex;justify-content:space-between;font-size:9pt;color:#444;margin:8pt 0 5pt;}
+.print-doc .pd-sum{font-size:9.5pt;color:#222;margin:0 0 6pt;}
+.print-doc table{width:100%;border-collapse:collapse;font-size:9pt;}
+.print-doc th,.print-doc td{border:1px solid #555;padding:2.6pt 4pt;text-align:center;}
+.print-doc th{background:#efefef;font-weight:600;}
+.print-doc td.l{text-align:left;padding-left:6pt;}
+.print-doc td.n{font-variant-numeric:tabular-nums;}
+.print-doc .pd-note{margin-top:7pt;font-size:8.5pt;color:#444;line-height:1.45;}
+.print-doc .pd-sign{margin-top:24pt;display:flex;justify-content:space-between;font-size:9.5pt;color:#222;}
+.print-doc thead{display:table-header-group;}
+.print-doc tr{page-break-inside:avoid;}
 </style>
 </head>
 <body>
@@ -463,6 +488,7 @@ const NAV_TABS = [
   { key: 'roster', label: '学生名册', roles: ['read', 'entry', 'edit', 'admin'] },
   { key: 'items', label: '考核细则', roles: ['read', 'entry', 'edit', 'admin'] },
   { key: 'rectify', label: '整改台账', roles: ['entry', 'edit', 'admin'] },
+  { key: 'awards', label: '评优名单', roles: ['admin'] },
   { key: 'users', label: '账号权限', roles: ['admin'] },
   { key: 'terms', label: '学期管理', roles: ['admin'] },
   { key: 'audit', label: '审计日志', roles: ['admin'] },
@@ -1125,6 +1151,7 @@ function render(){
   else if (r === 'items') renderItems();
   else if (r === 'item') renderItemStats();
   else if (r === 'rectify') renderRectify();
+  else if (r === 'awards') renderAwards();
   else if (r === 'users') renderUsers();
   else if (r === 'terms') renderTerms();
   else if (r === 'settings') renderSettings();
@@ -1617,6 +1644,141 @@ async function renderAudit(){
       </tr>`).join('') || '<tr><td colspan="4"><div class="empty">暂无日志</div></td></tr>'}</tbody>
     </table></div></div>`;
 }
+/* ===================== 打印基础 ===================== */
+function printDateTime(){
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function printDoc(html){
+  let el = document.getElementById('printSheet');
+  if (!el){ el = document.createElement('div'); el.id = 'printSheet'; document.body.appendChild(el); }
+  el.innerHTML = html;
+  const clear = () => { el.innerHTML = ''; };
+  window.onafterprint = clear;
+  try { window.print(); } catch(e){ clear(); toast('当前浏览器不支持直接打印，请用电脑打开', true); }
+}
+function buildReportDoc(rows, unitText, rangeText, totalPlus, totalMinus, recCount){
+  return `<div class="print-doc">
+    <div class="pd-head"><div class="pd-title">${esc(S.settings.class_name || '班级')} ${unitText}操行分小结</div>
+      <div class="pd-sub">统计区间：${esc(rangeText)}</div></div>
+    <div class="pd-sum">加分合计 <b>${totalPlus}</b> 分 · 减分合计 <b>${totalMinus}</b> 分 · 记录 <b>${recCount}</b> 条 · 人均净增 <b>${rows.length ? ((totalPlus + totalMinus) / rows.length).toFixed(1) : '0.0'}</b> 分</div>
+    <table><thead><tr><th style="width:7%">名次</th><th style="width:13%">姓名</th><th style="width:15%">学号</th>
+      <th style="width:10%">加分</th><th style="width:10%">减分</th><th style="width:10%">净增</th><th style="width:9%">记录</th><th>学期累计</th></tr></thead>
+      <tbody>${rows.map((r, i) => `<tr><td class="n">${i + 1}</td><td>${esc(r.name)}</td><td class="n">${esc(r.no)}</td>
+        <td class="n">${r.mPlus ? '+' + r.mPlus : '0'}</td><td class="n">${r.mMinus || 0}</td><td class="n">${sign(r.mPlus + r.mMinus)}</td>
+        <td class="n">${r.mCnt}</td><td class="n">${r.score}</td></tr>`).join('')}</tbody></table>
+    <div class="pd-note">说明：净增 = 区间内加分 + 减分；学期累计 = 初始分 + 本学期有效记录合计。本表按区间净增排序。</div>
+    <div class="pd-sign"><span>制表人：${esc((S.me && S.me.displayName) || '')}</span><span>生成时间：${printDateTime()}</span></div>
+  </div>`;
+}
+
+/* ===================== 评优名单 ===================== */
+async function renderAwards(){
+  const v = $('#view');
+  if (ROLE_RANK[S.me.role] < 4){ v.innerHTML = `<div class="panel"><div class="empty">评优名单仅主账号可生成和导出</div></div>`; return; }
+  v.innerHTML = `<div class="panel"><div class="empty">加载中…</div></div>`;
+  const termName = (S.term && S.term.name) || '当前学期';
+  let recs = [];
+  try { const d = await request('GET', '/records?term=' + S.term.id); recs = d.records || []; } catch(e){ recs = []; }
+  const stat = {};
+  recs.forEach(r => {
+    const o = stat[r.student_id] = stat[r.student_id] || { plus: 0, minus: 0, cnt: 0, serious: 0 };
+    if (r.delta > 0) o.plus += r.delta; else o.minus += r.delta;
+    o.cnt++; if (r.delta <= -10) o.serious++;
+  });
+
+  v.innerHTML = `
+    <div class="page-head"><div><h1>评优名单</h1><p>${esc(termName)} · 按学期总分筛选，可导出 CSV 或打印 A4 名单</p></div>
+      <div class="page-actions">
+        <button class="btn" id="awCsv" disabled>导出 CSV</button>
+        <button class="btn" id="awPrint" disabled>打印名单</button>
+        <button class="btn primary" id="awBuild">生成名单</button>
+      </div></div>
+    <div class="panel panel-pad" style="margin-bottom:14px">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end">
+        <div class="field" style="margin:0"><div class="f-label">评选名额</div>
+          <input class="input" type="number" min="1" max="60" id="awQuota" value="8" /></div>
+        <div class="field" style="margin:0"><div class="f-label">最低总分 <span class="hint">留空不限</span></div>
+          <input class="input" type="number" id="awMin" placeholder="如 90" /></div>
+        <div class="field" style="margin:0"><div class="f-label">附加条件</div>
+          <label style="display:flex;align-items:center;gap:6px;height:36px;font-size:12.5px;color:var(--ink2)">
+            <input type="checkbox" id="awSerious" checked /> 排除单次扣 ≥10 分的学生</label></div>
+      </div>
+    </div>
+    <div id="awardOut"></div>`;
+
+  let current = [], snap = {};
+  const build = () => {
+    const quota = Math.max(1, Math.min(60, Number($('#awQuota').value) || 8));
+    const raw = $('#awMin').value.trim();
+    const min = raw === '' ? -1e9 : Number(raw);
+    const excl = $('#awSerious').checked;
+    const pool = S.scores.filter(s => s.score >= min && (!excl || (stat[s.id] || {}).serious === 0))
+      .sort((a, b) => b.score - a.score || a.no.localeCompare(b.no));
+    current = pool.slice(0, quota);
+    snap = { quota, raw, excl };
+    $('#awCsv').disabled = !current.length;
+    $('#awPrint').disabled = !current.length;
+    $('#awardOut').innerHTML = `
+      <div class="panel">
+        <div class="panel-pad" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line)">
+          <div><b style="font-size:14px">入围 ${current.length} 人</b>
+            <span style="color:var(--ink3);font-size:12px;margin-left:8px">全班 ${S.scores.length} 人在读 · 分数线 ${raw === '' ? '不限' : raw + ' 分'}${excl ? ' · 已排除单次扣 ≥10' : ''}</span></div>
+        </div>
+        <div class="tbl-wrap"><table class="tbl" style="min-width:660px">
+          <thead><tr><th style="width:60px">名次</th><th>姓名</th><th>学号</th><th>身份</th>
+            <th>学期总分</th><th>加分合计</th><th>减分合计</th><th>扣分次数</th></tr></thead>
+          <tbody>${current.map((s, i) => { const o = stat[s.id] || { plus: 0, minus: 0, cnt: 0 };
+            return `<tr><td class="num"><span class="tag" style="${i < 3 ? 'background:var(--amber-soft);color:var(--amber);font-weight:700' : ''}">${i + 1}</span></td>
+              <td><b>${esc(s.name)}</b></td><td class="num" style="color:var(--ink2)">${esc(s.no)}</td>
+              <td style="color:var(--ink2)">${esc(s.cadre || '普通学生')}</td>
+              <td class="num" style="font-weight:700;color:${scoreColor(s.score)}">${s.score}</td>
+              <td class="num" style="color:var(--green)">+${o.plus}</td>
+              <td class="num" style="color:var(--red)">${o.minus}</td>
+              <td class="num" style="color:var(--ink3)">${o.cnt}</td></tr>`; }).join('') ||
+            '<tr><td colspan="8"><div class="empty">没有符合条件的学生，放宽分数线或名额再试</div></td></tr>'}</tbody>
+        </table></div>
+      </div>
+      <div class="hintbox" style="margin-top:12px">当前导出的是推荐名单；评优结果留档（谁在哪学期获什么奖）需要新增 awards 表，属二期。</div>`;
+  };
+
+  $('#awBuild').onclick = build;
+  $('#awQuota').oninput = build;
+  $('#awMin').oninput = build;
+  $('#awSerious').onchange = build;
+
+  $('#awCsv').onclick = () => {
+    const head = ['名次', '姓名', '学号', '性别', '身份', '学期总分', '加分合计', '减分合计', '扣分次数', '评选结果'];
+    const lines = [head.map(csvCell).join(',')].concat(current.map((s, i) => {
+      const o = stat[s.id] || { plus: 0, minus: 0, cnt: 0 };
+      return [i + 1, s.name, s.no, s.gender || '', s.cadre || '普通学生', s.score, o.plus, o.minus, o.cnt, '拟推荐']
+        .map(csvCell).join(',');
+    }));
+    download('评优名单_' + termName + '.csv', lines.join('\n'));
+  };
+
+  $('#awPrint').onclick = () => {
+    const cls = esc(S.settings.class_name || '班级');
+    const rule = `评选名额 ${snap.quota} 人` + (snap.raw === '' ? '，总分不限' : `，总分不低于 ${snap.raw} 分`) +
+      (snap.excl ? '，单次扣 ≥10 分者不参与' : '');
+    printDoc(`<div class="print-doc">
+      <div class="pd-head"><div class="pd-title">${cls} 评优推荐名单</div>
+        <div class="pd-sub">${esc(termName)} · 依据本学期操行分量化考核结果</div></div>
+      <div class="pd-meta"><span>共 ${current.length} 人</span><span>生成时间：${printDateTime()}</span></div>
+      <table><thead><tr><th style="width:7%">名次</th><th style="width:13%">姓名</th><th style="width:15%">学号</th>
+        <th style="width:12%">学期总分</th><th style="width:10%">加分</th><th style="width:10%">减分</th><th style="width:9%">扣分次数</th><th>备注</th></tr></thead>
+        <tbody>${current.map((s, i) => { const o = stat[s.id] || { plus: 0, minus: 0, cnt: 0 };
+          return `<tr><td class="n">${i + 1}</td><td>${esc(s.name)}</td><td class="n">${esc(s.no)}</td>
+            <td class="n">${s.score}</td><td class="n">${o.plus ? '+' + o.plus : '0'}</td><td class="n">${o.minus || 0}</td><td class="n">${o.cnt}</td>
+            <td class="l">${esc(s.cadre || '')}</td></tr>`; }).join('')}</tbody></table>
+      <div class="pd-note">评选规则：${rule}。学期总分 = 初始分 + 本学期有效记录合计。</div>
+      <div class="pd-sign"><span>班主任签字：______________</span><span>日期：______年____月____日</span></div>
+    </div>`);
+  };
+
+  build();
+}
+
 /* ===================== 弹窗基础 ===================== */
 function openModal(html, wide){
   const box = $('#modalBox');
@@ -2071,20 +2233,30 @@ function openImport(){
   input.type = 'file'; input.accept = '.csv,text/csv';
   input.onchange = () => {
     const f = input.files[0]; if (!f) return;
+    if (/\.(xlsx|xls)$/i.test(f.name)){ toast('这是 Excel 文件，请先在 Excel 里「另存为 → CSV UTF-8（逗号分隔）」再导入', true); return; }
     const fr = new FileReader();
+    fr.readAsArrayBuffer(f);
     fr.onload = () => {
-      const rows = parseCSV(String(fr.result));
-      if (!rows.length){ toast('文件为空', true); return; }
-      const header = rows[0].map(h => h.trim());
-      const idx = { no: header.findIndex(h => h.includes('学号')), name: header.findIndex(h => h === '姓名'),
+      const buf = fr.result;
+      const dec = enc => new TextDecoder(enc).decode(buf);
+      const headOf = rs => (rs.length ? rs[0].map(h => h.trim()) : []);
+      const usable = h => h.some(x => x.includes('学号')) && h.some(x => x.includes('姓名'));
+      let rows = parseCSV(dec('utf-8'));
+      if (!usable(headOf(rows))){
+        try { const alt = parseCSV(dec('gbk')); if (usable(headOf(alt))) rows = alt; } catch(e){}
+      }
+      if (!rows.length){ toast('文件为空或不是 CSV', true); return; }
+      const header = headOf(rows);
+      const idx = { no: header.findIndex(h => h.includes('学号')), name: header.findIndex(h => h.includes('姓名')),
         gender: header.findIndex(h => h.includes('性别')), birth: header.findIndex(h => h.includes('出生')),
         enroll: header.findIndex(h => h.includes('入学')), status: header.findIndex(h => h.includes('状态')),
         cadre: header.findIndex(h => h.includes('身份')), note: header.findIndex(h => h.includes('备注')) };
-      if (idx.no < 0 || idx.name < 0){ toast('缺少「学号」或「姓名」列，请使用模板', true); return; }
+      if (idx.no < 0 || idx.name < 0){ toast('缺少「学号」或「姓名」列。请用 Excel「另存为 → CSV UTF-8（逗号分隔）」，或直接下载页面里的模板', true); return; }
       const data = rows.slice(1).map(r => ({
         no: (r[idx.no] || '').trim(), name: (r[idx.name] || '').trim(),
         gender: idx.gender >= 0 ? (r[idx.gender] || '').trim() : '',
-        birth: idx.birth >= 0 ? (r[idx.birth] || '').trim() : '',
+        birth: (() => { const v = idx.birth >= 0 ? (r[idx.birth] || '').trim() : '';
+          const m = v.match(/^(\d{4})(\d{2})(\d{2})$/); return m ? m[1] + '-' + m[2] : v; })(),
         enrollDate: idx.enroll >= 0 ? (r[idx.enroll] || '').trim() : '',
         status: idx.status >= 0 ? (r[idx.status] || '').trim() : '在读',
         cadre: idx.cadre >= 0 ? (r[idx.cadre] || '').trim() : '',
@@ -2165,6 +2337,7 @@ async function openMonthReport(){
           </div>
           ${mode === 'month' ? `<input class="input" type="month" id="reportMonth" value="${month}" style="width:170px" />` : ''}
           <button class="btn" id="reportExport">导出${unitText}小结</button>
+          <button class="btn" id="reportPrint">打印${unitText}报表</button>
         </div>
         <div class="tbl-wrap" style="max-height:400px;overflow:auto"><table class="tbl" style="min-width:520px">
           <thead><tr><th>姓名</th><th>${unitText}加分</th><th>${unitText}减分</th><th>${unitText}净增</th><th>记录</th><th>学期累计</th><th>${unitText}净增排名</th></tr></thead>
@@ -2183,6 +2356,7 @@ async function openMonthReport(){
     $('#rpWeek').onclick = () => { mode = 'week'; build(); };
     $('#rpMonth').onclick = () => { mode = 'month'; build(); };
     if ($('#reportMonth')) $('#reportMonth').onchange = e => { month = e.target.value; build(); };
+    $('#reportPrint').onclick = () => printDoc(buildReportDoc(rows, unitText, rangeText, totalPlus, totalMinus, recs.length));
     $('#reportExport').onclick = () => {
       const csv = [`姓名,学号,${unitText}加分,${unitText}减分,${unitText}净增,记录数,学期累计积分,${unitText}净增排名`]
         .concat(rows.map((r, i) => [r.name, r.no, r.mPlus, r.mMinus, r.mPlus + r.mMinus, r.mCnt, r.score, i + 1].map(csvCell).join(','))).join('\n');
