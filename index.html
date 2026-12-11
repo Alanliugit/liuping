@@ -640,6 +640,16 @@ function sign(n){ return (n > 0 ? '+' : '') + n; }
 function todayStr(){ const d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth()+1) + '-' + pad2(d.getDate()); }
 function minusDays(n){ const d = new Date(); d.setDate(d.getDate() - n); return d.getFullYear() + '-' + pad2(d.getMonth()+1) + '-' + pad2(d.getDate()); }
 function nowISO(){ return new Date().toISOString(); }
+/* 统一按北京时间(UTC+8)展示，避免浏览器时区不同导致日志时间偏差 */
+function fmtDT(iso){
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d)) return String(iso);
+  const t = new Date(d.getTime() + 8 * 3600000);
+  const p = n => String(n).padStart(2, '0');
+  return t.getUTCFullYear() + '-' + p(t.getUTCMonth() + 1) + '-' + p(t.getUTCDate()) + ' ' + p(t.getUTCHours()) + ':' + p(t.getUTCMinutes());
+}
+function fmtD(iso){ return fmtDT(iso).slice(0, 10); }
 function mulberry32(a){ return function(){ a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function hashStr(s){ let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
 function avatarStyle(name){
@@ -1759,7 +1769,7 @@ async function renderRectify(){
         <td><b>${esc(r.student_name || '')}</b></td>
         <td style="max-width:420px">${esc(r.title)}</td>
         <td>${r.type === 'copy' ? '<span class="tag down">罚抄+笔试</span>' : '<span class="tag">义务劳动</span>'}</td>
-        <td class="num" style="color:var(--ink3)">${(r.created_at || '').slice(0, 10)}</td>
+        <td class="num" style="color:var(--ink3)">${fmtD(r.created_at)}</td>
         <td>${r.status === 'done' ? '<span class="tag up">已完成</span>' : '<span class="tag admin">待完成</span>'}</td>
         ${ROLE_RANK[S.me.role] >= 2 ? `<td><div class="cell-actions">${r.status === 'pending' && canEdit ?
           `<button class="btn sm" data-done="${r.id}">标记完成</button>` : ''}</div></td>` : ''}
@@ -1803,7 +1813,7 @@ async function renderUsers(){
         <td>${roleTag(u)}</td>
         <td>${u.canEditScore ? '<span class="tag up">允许</span>' : '<span class="tag muted">不允许</span>'}</td>
         <td>${u.status === 'active' ? '<span class="tag up">启用</span>' : '<span class="tag muted">已停用</span>'}</td>
-        <td class="num" style="color:var(--ink3)">${(u.created_at || '').slice(0, 10)}</td>
+        <td class="num" style="color:var(--ink3)">${fmtD(u.created_at)}</td>
         <td><div class="cell-actions">
           <button class="btn sm" data-edituser="${u.id}">编辑</button>
           ${u.role === 'admin' ? '' : `<button class="btn sm ${u.status === 'active' ? 'danger' : ''}" data-toggle="${u.id}" data-status="${u.status}">${u.status === 'active' ? '停用' : '启用'}</button>`}
@@ -1851,13 +1861,17 @@ async function renderTerms(){
     </div>`;
   $$('[data-activate]').forEach(b => b.onclick = async () => {
     if (!confirm('切换学期后，首页与录入将按新学期计算（历史数据不受影响）。继续？')) return;
-    try { await request('POST', '/terms/' + b.dataset.activate + '/activate'); await loadCore(); renderTerms(); toast('已切换学期'); }
+    try {
+      const r = await request('POST', '/terms/' + b.dataset.activate + '/activate');
+      await loadCore(); renderApp(); renderTerms();
+      toast('已切换学期' + (r && r.carried ? `，公共服务结转 ${r.carried} 项` : ''));
+    }
     catch(e){ toast(e.message, true); }
   });
   $('#addTerm').onclick = async () => {
     try {
       await request('POST', '/terms', { academicYear: $('#termYear').value.trim(), termIndex: Number($('#termIndex').value) });
-      toast('学期已创建'); renderTerms();
+      renderTerms(); toast('学期已创建，点该行「设为当前」即可切换');
     } catch(e){ toast(e.message, true); }
   };
 }
@@ -1912,11 +1926,11 @@ async function renderAudit(){
   const d = await request('GET', '/audit');
   const logs = d.logs || [];
   v.innerHTML = `
-    <div class="page-head"><div><h1>审计日志</h1><p>分值调整、记录作废、账号变更均留痕，最近 200 条</p></div></div>
+    <div class="page-head"><div><h1>审计日志</h1><p>分值调整、记录作废、账号变更均留痕，最近 200 条 · 时间均为北京时间</p></div></div>
     <div class="panel"><div class="tbl-wrap"><table class="tbl">
       <thead><tr><th>时间</th><th>操作人</th><th>操作</th><th>说明</th></tr></thead>
       <tbody>${logs.map(l => `<tr>
-        <td class="num" style="color:var(--ink3);white-space:nowrap">${(l.created_at || '').replace('T', ' ').slice(0, 16)}</td>
+        <td class="num" style="color:var(--ink3);white-space:nowrap">${fmtDT(l.created_at)}</td>
         <td>${esc(l.user_name || '')}</td>
         <td><span class="tag">${ACTION_TEXT[l.action] || esc(l.action)}</span></td>
         <td style="color:var(--ink2)">${esc(l.detail || '')}</td>
@@ -2657,7 +2671,7 @@ async function renderParentView(token){
       <div class="pv-comment" style="font-size:12.5px">应做 ${need} 次，已完成 ${svc.done || 0} 次，${svc.remaining > 0 ? `还欠 ${svc.remaining} 次` : '已结清'}。${svc.carry ? `含上学期结转 ${svc.carry} 次。` : ''}</div>
     </div>
 
-    <div class="pv-foot">数据更新于 ${esc(String(data.updatedAt || '').slice(0, 16).replace('T', ' '))}<br>
+    <div class="pv-foot">数据更新于 ${esc(fmtDT(data.updatedAt))}<br>
       <b>此链接仅对本人开放，请勿转发</b> · 如需更正请联系班主任</div>
   </div></div>`;
   document.body.appendChild(host);
@@ -3051,7 +3065,13 @@ async function submitEntry(){
     await loadScores();
     closeDrawer();
     if (S.route === 'home') renderHome();
-    toast(`已记录 · ${r.count || ids.length} 名学生 · ${it.name} ${itemValText(it)}`);
+    const qty = Number($('#qtyInput').value) || 1;
+    const doubled = it.direction === 'sub' && $('#doubleChk').checked
+      && ids.some(id => { const st = S.scores.find(x => x.id === id) || S.students.find(x => x.id === id); return !!(st && st.cadre); });
+    let tip = `已记录 · ${r.count || ids.length} 名学生 · ${it.name} ${itemValText(it)}`;
+    if (doubled) tip += '（班干部已按 ×2 计）';
+    if (qty > 1) tip += `（×${qty}）`;
+    toast(tip);
   } catch(e){
     toast(e.message, true);
     $('#submitBtn').disabled = false;
