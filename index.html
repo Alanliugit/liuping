@@ -2508,22 +2508,42 @@ function openServiceRegister(students){
     const content = $('#svcContent').value.trim();
     if (count < 1 || count > 5) return toast('次数请填 1–5', true);
     if (!content) return toast('请填写服务内容', true);
-    const payload = { term: S.term.id, count, served_at: $('#svcDate').value || todayStr(), content,
-      place: $('#svcPlace').value.trim(), verifier_name: $('#svcVerify').value.trim(),
-      hours: $('#svcHours').value === '' ? null : Number($('#svcHours').value), note: $('#svcNote').value.trim() };
+    const termId = Number(S.term && S.term.id) || 0;
+    if (!termId) return toast('没有读到当前学期，请刷新页面后重试', true);
+    // 后端 /api/service-logs 读的是 term_id / student_id（snake_case），
+    // 原来只发了 term，服务端 term_id 为 0，就会报「缺少学生或学期」
+    const base = {
+      term_id: termId, count, content,
+      served_at: $('#svcDate').value || todayStr(),
+      place: $('#svcPlace').value.trim(),
+      verifier_name: $('#svcVerify').value.trim(),
+      hours: $('#svcHours').value === '' ? null : Number($('#svcHours').value),
+      note: $('#svcNote').value.trim()
+    };
     const btn = $('#svcSave'); btn.disabled = true; btn.textContent = '保存中…';
-    let done = 0;
-    try {
-      for (const st of students) {
-        await request('POST', '/service-logs', Object.assign({}, payload, { student_id: st.id }));
+    let done = 0; const fails = [];
+    for (const st of students) {
+      const sid = Number(st.id);
+      if (!sid){ fails.push({ name: st.name || '未命名', msg: '缺少学生 ID' }); continue; }
+      try {
+        await request('POST', '/service-logs', Object.assign({}, base, { student_id: sid }));
         done++;
+      } catch (e) {
+        fails.push({ name: st.name || '未命名', msg: (e && e.message) || String(e) });
       }
-      closeModal(); toast(`已登记 ${done} 人`); renderServices();
-    } catch (e) {
-      btn.disabled = false; btn.textContent = '重试';
-      toast(`已登记 ${done}/${students.length}：${e.message}`, true);
-      if (done) renderServices();
     }
+    if (!fails.length){ closeModal(); toast(`已登记 ${done} 人`); renderServices(); return; }
+    const uniq = [];
+    fails.forEach(f => { if (!uniq.some(u => u.msg === f.msg)) uniq.push(f); });
+    const detail = uniq.slice(0, 3).map(f => `${f.name}：${f.msg}`).join('；')
+      + (fails.length > 3 ? ` 等 ${fails.length} 人` : '');
+    if (!done){
+      btn.disabled = false; btn.textContent = multi ? '批量登记' : '保存登记';
+      toast(`登记失败：${detail}`, true);
+      return;
+    }
+    closeModal(); renderServices();
+    toast(`已登记 ${done}/${students.length}，${fails.length} 人失败 → ${detail}`, true);
   };
 }
 
@@ -3449,3 +3469,4 @@ boot();
 </script>
 </body>
 </html>
+<!-- （注：内容由AI生成） -->
