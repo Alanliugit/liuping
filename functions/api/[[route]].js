@@ -884,8 +884,9 @@ async function route(request, env, url, path, method) {
   if (path === '/service-logs' && method === 'POST') {
     if (!requireRole(user, 'entry')) return fail(403, '只读账号不能登记');
     const b = await request.json();
-    const studentId = Number(b.student_id) || 0;
-    const termId = Number(b.term_id) || 0;
+    // 前端历史版本只传 term / studentId，这里三种写法都认，避免再出现「缺少学生或学期」
+    const studentId = Number(b.student_id ?? b.studentId ?? 0) || 0;
+    const termId = Number(b.term_id ?? b.termId ?? b.term ?? 0) || 0;
     const count = Math.round(Number(b.count) || 1);
     if (!studentId || !termId) return fail(400, '缺少学生或学期');
     if (count < 1 || count > 5) return fail(400, '单次登记 1–5 次');
