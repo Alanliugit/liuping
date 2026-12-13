@@ -77,8 +77,14 @@ main{max-width:1240px;margin:0 auto;padding:18px 24px 110px;}
 .btn.sm{height:28px;padding:0 9px;font-size:12px;border-radius:7px;}
 .btn.ghost{border-color:transparent;background:transparent;}
 .btn:disabled{opacity:.5;cursor:not-allowed;}
-.input,.select,.textarea{width:100%;border:1px solid var(--line);border-radius:9px;background:#fff;padding:0 10px;height:36px;}
+.input,.select,.textarea{width:100%;min-width:0;max-width:100%;border:1px solid var(--line);border-radius:9px;background:#fff;padding:0 10px;height:36px;}
 .input:focus,.select:focus,.textarea:focus{border-color:#b9c8f0;box-shadow:0 0 0 3px rgba(63,99,240,.08);}
+/* iOS Safari 的日期框有原生最小宽度和额外内边距，会和旁边输入框不一样长 */
+input[type="date"].input{-webkit-appearance:none;appearance:none;min-width:0;width:100%;max-width:100%;
+  height:36px;line-height:34px;padding:0 10px;}
+input[type="date"].input::-webkit-date-and-time-value{text-align:left;margin:0;}
+input[type="date"].input::-webkit-datetime-edit{padding:0;}
+input[type="date"].input::-webkit-calendar-picker-indicator{margin:0 0 0 auto;padding:0;opacity:.55;}
 .textarea{height:auto;min-height:64px;padding:8px 10px;resize:vertical;}
 .field{margin-bottom:14px;}
 .f-label{font-size:12px;color:var(--ink2);font-weight:600;display:flex;align-items:center;gap:6px;margin-bottom:6px;}
@@ -86,6 +92,7 @@ main{max-width:1240px;margin:0 auto;padding:18px 24px 110px;}
 .f-label .lock{margin-left:auto;font-size:10.5px;color:var(--ink3);font-weight:400;}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+.grid2>*,.grid3>*,.grid4>*{min-width:0;}
 .tag{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:5px;font-size:11px;
   background:#f2f4f9;color:var(--ink2);white-space:nowrap;}
 .tag.up{background:var(--green-soft);color:var(--green);}
@@ -340,6 +347,11 @@ table.tbl{width:100%;border-collapse:collapse;min-width:560px;}
   .item-row{grid-template-columns:1fr auto auto;row-gap:4px;padding:10px 12px;}
   .ir-unit,.ir-owner{display:none;}
   .grid2,.grid3,.grid4{grid-template-columns:1fr;}
+  /* iOS 聚焦字号小于 16px 的输入框会自动放大页面，日期框最明显 */
+  .input,.select,.textarea{font-size:16px;}
+  .input,select.select{height:40px;}
+  input[type="date"].input{height:40px;line-height:38px;}
+  .modal-wrap{padding:12px;}
   .nav{top:57px;}
   .page-actions{margin-left:0;width:100%;}
   .item-list{max-height:none;}
@@ -349,6 +361,12 @@ table.tbl{width:100%;border-collapse:collapse;min-width:560px;}
   .cmt-tbl{min-width:0 !important;}
   .cmt-tbl .cell-actions{gap:4px;flex-wrap:nowrap;} .cmt-tbl .btn.sm{padding:0 7px;font-size:11.5px;}
   .cmt-no-m{display:none !important;}
+}
+
+@media (max-width:520px){
+  /* 弹窗里 .m-body 大多带行内 padding，窄屏统一收窄，避免输入框顶到边框 */
+  .modal .m-body, .modal .m-body[style]{padding-left:12px !important;padding-right:12px !important;}
+  .modal .m-head, .modal .m-foot{padding-left:14px !important;padding-right:14px !important;}
 }
 
 /* ================= 打印（周报 / 评优名单） ================= */
@@ -3469,4 +3487,3 @@ boot();
 </script>
 </body>
 </html>
-<!-- （注：内容由AI生成） -->
