@@ -260,6 +260,33 @@ table.tbl{width:100%;border-collapse:collapse;min-width:560px;}
 .cat-tabs{display:flex;gap:5px;background:#f5f7fc;border-radius:10px;padding:4px;}
 .cat-tabs button{flex:1;height:30px;border-radius:8px;font-size:12.5px;color:var(--ink2);}
 .cat-tabs button.on{background:#fff;color:var(--ink);font-weight:650;box-shadow:0 1px 3px rgba(20,30,60,.1);}
+/* 系统设置：页内标签 + 工具栏 + 手机卡片 */
+.set-tabs{display:inline-flex;gap:4px;background:#f1f4fb;border-radius:11px;padding:4px;margin:0 0 16px;max-width:100%;}
+.set-tabs button{height:32px;padding:0 14px;border-radius:8px;font-size:13px;color:var(--ink2);display:flex;align-items:center;gap:7px;transition:.15s;white-space:nowrap;}
+.set-tabs button:hover{color:var(--ink);}
+.set-tabs button.on{background:#fff;color:var(--ink);font-weight:650;box-shadow:0 1px 3px rgba(20,30,60,.1);}
+.set-tabs .cnt{font-size:11.5px;line-height:16px;color:var(--ink3);background:#eef1f8;border-radius:20px;padding:0 6px;}
+.set-tabs button.on .cnt{background:var(--brand-soft);color:var(--brand);}
+.set-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px;}
+.set-bar .l{font-size:13px;color:var(--ink3);}
+.set-bar .l b{color:var(--ink);}
+.audit-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--ink3);}
+.audit-tools select{height:32px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:#fff;font-size:12.5px;color:var(--ink2);}
+.setcard{background:#fff;border-radius:14px;box-shadow:var(--shadow);padding:14px 16px;margin-bottom:10px;text-align:left;}
+.setcard .sc-top{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.setcard .sc-name{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;font-size:15px;font-weight:650;color:var(--ink);}
+.setcard .sc-acts{display:flex;gap:6px;flex-shrink:0;}
+.setcard .sc-meta{font-size:12.5px;color:var(--ink2);margin-top:7px;line-height:1.55;word-break:break-word;overflow-wrap:anywhere;}
+.setcard .sc-meta.dim{color:var(--ink3);margin-top:3px;}
+.setcard .sc-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;}
+.setcard .sc-time{font-size:14px;font-weight:650;color:var(--ink);}
+@media (max-width:720px){
+  .set-tabs{display:flex;width:100%;}
+  .set-tabs button{flex:1;justify-content:center;padding:0 6px;font-size:12.5px;gap:5px;}
+  .set-tabs .cnt{display:none;}
+  .set-bar{align-items:stretch;}
+  .set-bar .btn{width:100%;}
+}
 .seg{display:flex;gap:4px;background:#f5f7fc;border-radius:10px;padding:4px;}
 .seg button{height:30px;padding:0 14px;border-radius:8px;font-size:12.5px;color:var(--ink2);}
 .seg button.on{background:#fff;color:var(--ink);font-weight:650;box-shadow:0 1px 3px rgba(20,30,60,.1);}
@@ -582,9 +609,6 @@ const NAV_TABS = [
   { key: 'comments', label: '学期评语', roles: ['edit', 'admin'] },
   { key: 'services', label: '公共服务', roles: ['read', 'entry', 'edit', 'admin'] },
   { key: 'parentlinks', label: '家长查询', roles: ['edit', 'admin'] },
-  { key: 'users', label: '账号权限', roles: ['admin'] },
-  { key: 'terms', label: '学期管理', roles: ['admin'] },
-  { key: 'audit', label: '审计日志', roles: ['admin'] },
   { key: 'settings', label: '系统设置', roles: ['admin'] }
 ];
 
@@ -692,7 +716,7 @@ const S = {
   me: null, settings: {}, terms: [], term: null, categories: [], items: [],
   scores: [], students: [], hasBucket: false, initial: 100,
   filter: 'all', sort: 'score-desc', view: 'cards', q: '',
-  route: 'home', detail: { id: null, termId: null },
+  route: 'home', detail: { id: null, termId: null }, setTab: 'basic', users: null, usersLoading: false,
   entry: { students: [], cat: '考勤', item: null, value: null, tier: null, qty: 1, file: null, mediaKey: '' }
 };
 /* ===================== 演示模式本地引擎 ===================== */
@@ -1459,10 +1483,10 @@ function render(){
   else if (r === 'comments') renderComments();
   else if (r === 'services') renderServices();
   else if (r === 'parentlinks') renderParentLinks();
-  else if (r === 'users') renderUsers();
-  else if (r === 'terms') renderTerms();
   else if (r === 'settings') renderSettings();
-  else if (r === 'audit') renderAudit();
+  else if (r === 'users'){ S.setTab = 'users'; renderSettings(); }
+  else if (r === 'terms'){ S.setTab = 'terms'; renderSettings(); }
+  else if (r === 'audit'){ S.setTab = 'audit'; renderSettings(); }
 }
 
 /* ===================== 首页 ===================== */
@@ -1809,97 +1833,74 @@ async function renderRectify(){
   });
 }
 
-/* ===================== 账号权限 ===================== */
-async function renderUsers(){
-  const v = $('#view');
-  v.innerHTML = `<div class="panel"><div class="empty">加载中…</div></div>`;
-  const d = await request('GET', '/users');
-  const users = d.users || [];
-  const roleTag = u => u.role === 'admin' ? '<span class="tag admin">主账号</span>' :
-    `<span class="tag ${u.role === 'edit' ? 'up' : u.role === 'entry' ? '' : 'muted'}">${ROLE_TEXT[u.role]}</span>`;
-
-  v.innerHTML = `
-    <div class="page-head">
-      <div><h1>账号与权限</h1><p>一个主账号 + 多个子账号 · 主账号可分配权限与「改分值」开关</p></div>
-      <div class="page-actions"><button class="btn primary" id="addUser">＋ 新建子账号</button></div>
-    </div>
-    <div class="panel"><div class="tbl-wrap"><table class="tbl">
-      <thead><tr><th>账号</th><th>显示名称</th><th>权限</th><th>改分值</th><th>状态</th><th>创建时间</th><th style="text-align:right">操作</th></tr></thead>
-      <tbody>${users.map(u => `<tr>
-        <td><b>${esc(u.username)}</b></td>
-        <td>${esc(u.display_name)}</td>
-        <td>${roleTag(u)}</td>
-        <td>${u.canEditScore ? '<span class="tag up">允许</span>' : '<span class="tag muted">不允许</span>'}</td>
-        <td>${u.status === 'active' ? '<span class="tag up">启用</span>' : '<span class="tag muted">已停用</span>'}</td>
-        <td class="num" style="color:var(--ink3)">${fmtD(u.created_at)}</td>
-        <td><div class="cell-actions">
-          <button class="btn sm" data-edituser="${u.id}">编辑</button>
-          ${u.role === 'admin' ? '' : `<button class="btn sm ${u.status === 'active' ? 'danger' : ''}" data-toggle="${u.id}" data-status="${u.status}">${u.status === 'active' ? '停用' : '启用'}</button>`}
-        </div></td>
-      </tr>`).join('')}</tbody>
-    </table></div></div>
-    <div class="hintbox" style="margin-top:14px">
-      权限说明：<b>只读</b> 仅查看；<b>录入</b> 可新增记录；<b>可修改</b> 可修改/作废记录、编辑名册与项目；<b>主账号</b> 拥有全部权限，可管理账号、学期、设置与审计。「改分值」是独立开关，只授予需要调整细则分值的人。
-    </div>`;
-
-  $('#addUser').onclick = () => openUserForm();
-  $$('[data-edituser]').forEach(b => b.onclick = () => openUserForm(Number(b.dataset.edituser)));
-  $$('[data-toggle]').forEach(b => b.onclick = async () => {
-    try {
-      await request('PATCH', '/users/' + b.dataset.toggle, { status: b.dataset.status === 'active' ? 'disabled' : 'active' });
-      toast('已更新'); renderUsers();
-    } catch(e){ toast(e.message, true); }
+/* ===================== 系统设置（基础设置 / 学期管理 / 账号权限 / 审计日志） ===================== */
+const SET_TABS = [
+  { key: 'basic', label: '基础设置' },
+  { key: 'terms', label: '学期管理' },
+  { key: 'users', label: '账号权限' },
+  { key: 'audit', label: '审计日志' }
+];
+const SET_SUBS = {
+  basic: '班级名称、初始分与预警阈值均可调整，细则变更无需改代码',
+  terms: '每学期独立从 100 分起算 · 历史学期数据永久保留可查',
+  users: '一个主账号 + 多个子账号 · 主账号可分配权限与「改分值」开关',
+  audit: '分值调整、记录作废、账号变更均留痕，最近 200 条 · 时间均为北京时间'
+};
+function setBadge(key){
+  if (key === 'terms') return (S.terms || []).length ? `<span class="cnt">${S.terms.length}</span>` : '';
+  if (key === 'users') return (S.users || []).length ? `<span class="cnt">${S.users.length}</span>` : '';
+  if (key === 'audit') return '<span class="cnt">200</span>';
+  return '';
+}
+function refreshSetBadges(){
+  const wrap = $('#setTabs');
+  if (!wrap) return;
+  SET_TABS.forEach(t => {
+    const b = wrap.querySelector('[data-settab="' + t.key + '"]');
+    if (!b) return;
+    const old = b.querySelector('.cnt');
+    if (old) old.remove();
+    const html = setBadge(t.key);
+    if (html) b.insertAdjacentHTML('beforeend', html);
   });
 }
-
-/* ===================== 学期管理 ===================== */
-async function renderTerms(){
-  const v = $('#view');
-  const d = await request('GET', '/terms');
-  const terms = d.terms || [];
-  const year = new Date().getFullYear();
-  v.innerHTML = `
-    <div class="page-head"><div><h1>学期管理</h1><p>每学期独立从 100 分起算 · 历史学期数据永久保留可查</p></div></div>
-    <div class="panel" style="margin-bottom:14px"><div class="tbl-wrap"><table class="tbl">
-      <thead><tr><th>学期</th><th>起止日期</th><th>状态</th><th style="text-align:right">操作</th></tr></thead>
-      <tbody>${terms.map(t => `<tr>
-        <td><b>${esc(t.name)}</b></td>
-        <td class="num" style="color:var(--ink3)">${t.start_date || '—'} ~ ${t.end_date || '—'}</td>
-        <td>${t.is_current ? '<span class="tag up">当前学期</span>' : (t.start_date && t.start_date > todayStr() ? '<span class="tag">未开始</span>' : '<span class="tag muted">非当前学期</span>')}</td>
-        <td><div class="cell-actions">${t.is_current ? '' : `<button class="btn sm" data-activate="${t.id}">设为当前</button>`}</div></td>
-      </tr>`).join('')}</tbody>
-    </table></div></div>
-    <div class="panel panel-pad">
-      <div class="f-label"><span>新增学期</span><span class="hint">切换后新记录计入新学期，分数重新从 100 起算</span></div>
-      <div class="grid3">
-        <div><div class="f-label">学年</div><input class="input" id="termYear" value="${year}-${year+1}" placeholder="2026-2027" /></div>
-        <div><div class="f-label">学期</div><select class="select" id="termIndex"><option value="1">上学期</option><option value="2">下学期</option></select></div>
-        <div><div class="f-label">操作</div><button class="btn primary" id="addTerm" style="width:100%;height:36px">创建学期</button></div>
-      </div>
-    </div>`;
-  $$('[data-activate]').forEach(b => b.onclick = async () => {
-    if (!confirm('切换学期后，首页与录入将按新学期计算（历史数据不受影响）。继续？')) return;
-    try {
-      const r = await request('POST', '/terms/' + b.dataset.activate + '/activate');
-      await loadCore(); renderApp(); renderTerms();
-      toast('已切换学期' + (r && r.carried ? `，公共服务结转 ${r.carried} 项` : ''));
-    }
-    catch(e){ toast(e.message, true); }
+function renderSettings(){
+  if (!S.setTab) S.setTab = 'basic';
+  if (S.users === null && !S.usersLoading){
+    S.usersLoading = true;
+    request('GET', '/users')
+      .then(d => { S.users = d.users || []; S.usersLoading = false; refreshSetBadges(); })
+      .catch(() => { S.usersLoading = false; });
+  }
+  $('#view').innerHTML = `
+    <div class="page-head"><div><h1>系统设置</h1><p id="setSub">${SET_SUBS[S.setTab] || ''}</p></div></div>
+    <div class="set-tabs" id="setTabs">${SET_TABS.map(t =>
+      `<button class="${S.setTab === t.key ? 'on' : ''}" data-settab="${t.key}">${t.label}${setBadge(t.key)}</button>`).join('')}</div>
+    <div id="setBody"></div>`;
+  $$('#setTabs button').forEach(b => b.onclick = () => {
+    if (S.setTab === b.dataset.settab) return;
+    S.setTab = b.dataset.settab;
+    $$('#setTabs button').forEach(x => x.classList.toggle('on', x.dataset.settab === S.setTab));
+    const sub = $('#setSub');
+    if (sub) sub.textContent = SET_SUBS[S.setTab] || '';
+    window.scrollTo({ top: 0 });
+    renderSetBody();
   });
-  $('#addTerm').onclick = async () => {
-    try {
-      await request('POST', '/terms', { academicYear: $('#termYear').value.trim(), termIndex: Number($('#termIndex').value) });
-      renderTerms(); toast('学期已创建，点该行「设为当前」即可切换');
-    } catch(e){ toast(e.message, true); }
-  };
+  renderSetBody();
+}
+function renderSetBody(){
+  if (S.setTab === 'terms') return renderTerms();
+  if (S.setTab === 'users') return renderUsers();
+  if (S.setTab === 'audit') return renderAudit();
+  renderBasicSettings();
 }
 
-/* ===================== 系统设置 ===================== */
-async function renderSettings(){
+/* ---------- 基础设置 ---------- */
+function renderBasicSettings(){
   const st = S.settings;
-  const v = $('#view');
+  const v = $('#setBody');
+  if (!v) return;
   v.innerHTML = `
-    <div class="page-head"><div><h1>系统设置</h1><p>班级名称、初始分与预警阈值均可调整，细则变更无需改代码</p></div></div>
     <div class="panel panel-pad" style="max-width:720px">
       <div class="field"><div class="f-label">班级名称</div>
         <input class="input" id="setClass" value="${esc(st.class_name || '')}" /></div>
@@ -1925,36 +1926,190 @@ async function renderSettings(){
         danger_score: $('#setDanger').value
       });
       await loadCore();
-      renderApp();
+      renderSettings();
       toast('设置已保存');
     } catch(e){ toast(e.message, true); }
   };
 }
 
-/* ===================== 审计日志 ===================== */
+/* ---------- 学期管理 ---------- */
+async function renderTerms(){
+  const v = $('#setBody');
+  if (!v) return;
+  v.innerHTML = `<div class="panel"><div class="empty">加载中…</div></div>`;
+  let terms = [];
+  try { const d = await request('GET', '/terms'); terms = d.terms || []; }
+  catch(e){ toast(e.message, true); }
+  S.terms = terms; refreshSetBadges();
+  const year = new Date().getFullYear();
+  const statusOf = t => t.is_current ? '<span class="tag up">当前学期</span>'
+    : (t.start_date && t.start_date > todayStr() ? '<span class="tag">未开始</span>' : '<span class="tag muted">非当前学期</span>');
+
+  const formHTML = `<div class="panel panel-pad" style="margin-top:14px">
+      <div class="f-label"><span>新增学期</span><span class="hint">切换后新记录计入新学期，分数重新从 100 起算</span></div>
+      <div class="grid3">
+        <div><div class="f-label">学年</div><input class="input" id="termYear" value="${year}-${year+1}" placeholder="2026-2027" /></div>
+        <div><div class="f-label">学期</div><select class="select" id="termIndex"><option value="1">上学期</option><option value="2">下学期</option></select></div>
+        <div><div class="f-label">操作</div><button class="btn primary" id="addTerm" style="width:100%;height:36px">创建学期</button></div>
+      </div>
+    </div>`;
+
+  if (innerWidth <= 720){
+    v.innerHTML = `${terms.map(t => `<div class="setcard">
+        <div class="sc-top">
+          <div class="sc-name">${esc(t.name)}</div>
+          ${t.is_current ? statusOf(t) : `<button class="btn sm" data-activate="${t.id}">设为当前</button>`}
+        </div>
+        <div class="sc-meta num">${t.start_date || '—'} ~ ${t.end_date || '—'}</div>
+        ${t.is_current ? '' : ''}
+      </div>`).join('') || '<div class="panel"><div class="empty">还没有学期</div></div>'}${formHTML}`;
+  } else {
+    v.innerHTML = `
+      <div class="panel"><div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>学期</th><th>起止日期</th><th>状态</th><th style="text-align:right">操作</th></tr></thead>
+        <tbody>${terms.map(t => `<tr>
+          <td><b>${esc(t.name)}</b></td>
+          <td class="num" style="color:var(--ink3)">${t.start_date || '—'} ~ ${t.end_date || '—'}</td>
+          <td>${statusOf(t)}</td>
+          <td><div class="cell-actions">${t.is_current ? '' : `<button class="btn sm" data-activate="${t.id}">设为当前</button>`}</div></td>
+        </tr>`).join('') || '<tr><td colspan="4"><div class="empty">还没有学期</div></td></tr>'}</tbody>
+      </table></div></div>${formHTML}`;
+  }
+
+  $$('[data-activate]').forEach(b => b.onclick = async () => {
+    if (!confirm('切换学期后，首页与录入将按新学期计算（历史数据不受影响）。继续？')) return;
+    try {
+      const r = await request('POST', '/terms/' + b.dataset.activate + '/activate');
+      await loadCore();
+      renderSettings();
+      toast('已切换学期' + (r && r.carried ? `，公共服务结转 ${r.carried} 项` : ''));
+    } catch(e){ toast(e.message, true); }
+  });
+  $('#addTerm').onclick = async () => {
+    try {
+      await request('POST', '/terms', { academicYear: $('#termYear').value.trim(), termIndex: Number($('#termIndex').value) });
+      renderTerms();
+      toast('学期已创建，点该行「设为当前」即可切换');
+    } catch(e){ toast(e.message, true); }
+  };
+}
+
+/* ---------- 账号权限 ---------- */
+async function renderUsers(){
+  const v = $('#setBody');
+  if (!v) return;
+  v.innerHTML = `<div class="panel"><div class="empty">加载中…</div></div>`;
+  let users = [];
+  try { const d = await request('GET', '/users'); users = d.users || []; S.users = users; refreshSetBadges(); }
+  catch(e){ toast(e.message, true); }
+  const roleTag = u => u.role === 'admin' ? '<span class="tag admin">主账号</span>' :
+    `<span class="tag ${u.role === 'edit' ? 'up' : u.role === 'entry' ? '' : 'muted'}">${ROLE_TEXT[u.role]}</span>`;
+  const adminCount = users.filter(u => u.role === 'admin').length;
+  const head = `<div class="set-bar">
+      <div class="l">共 <b>${users.length}</b> 个账号 · 主账号 <b>${adminCount}</b> 个</div>
+      <button class="btn primary" id="addUser">＋ 新建子账号</button>
+    </div>`;
+  const hint = `<div class="hintbox" style="margin-top:14px">
+      权限说明：<b>只读</b> 仅查看；<b>录入</b> 可新增记录；<b>可修改</b> 可修改/作废记录、编辑名册与项目；<b>主账号</b> 拥有全部权限，可管理账号、学期、设置与审计。「改分值」是独立开关，只授予需要调整细则分值的人。
+    </div>`;
+
+  if (innerWidth <= 720){
+    v.innerHTML = head + users.map(u => `<div class="setcard">
+        <div class="sc-top">
+          <div class="sc-name">${esc(u.username)} ${roleTag(u)}</div>
+          <div class="sc-acts">
+            <button class="btn sm" data-edituser="${u.id}">编辑</button>
+            ${u.role === 'admin' ? '' : `<button class="btn sm ${u.status === 'active' ? 'danger' : ''}" data-toggle="${u.id}" data-status="${u.status}">${u.status === 'active' ? '停用' : '启用'}</button>`}
+          </div>
+        </div>
+        <div class="sc-meta">${esc(u.display_name)} · 改分值${u.canEditScore ? '允许' : '不允许'} · ${u.status === 'active' ? '启用' : '已停用'}</div>
+        <div class="sc-meta dim">创建于 ${fmtD(u.created_at)}</div>
+      </div>`).join('') + `<div class="hintbox" style="margin-top:6px">
+      权限说明：<b>只读</b> 仅查看；<b>录入</b> 可新增记录；<b>可修改</b> 可修改/作废记录；<b>主账号</b> 可管理账号、学期、设置与审计。</div>`;
+  } else {
+    v.innerHTML = head + `<div class="panel"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>账号</th><th>显示名称</th><th>权限</th><th>改分值</th><th>状态</th><th>创建时间</th><th style="text-align:right">操作</th></tr></thead>
+      <tbody>${users.map(u => `<tr>
+        <td><b>${esc(u.username)}</b></td>
+        <td>${esc(u.display_name)}</td>
+        <td>${roleTag(u)}</td>
+        <td>${u.canEditScore ? '<span class="tag up">允许</span>' : '<span class="tag muted">不允许</span>'}</td>
+        <td>${u.status === 'active' ? '<span class="tag up">启用</span>' : '<span class="tag muted">已停用</span>'}</td>
+        <td class="num" style="color:var(--ink3)">${fmtD(u.created_at)}</td>
+        <td><div class="cell-actions">
+          <button class="btn sm" data-edituser="${u.id}">编辑</button>
+          ${u.role === 'admin' ? '' : `<button class="btn sm ${u.status === 'active' ? 'danger' : ''}" data-toggle="${u.id}" data-status="${u.status}">${u.status === 'active' ? '停用' : '启用'}</button>`}
+        </div></td>
+      </tr>`).join('')}</tbody>
+    </table></div></div>` + hint;
+  }
+
+  const add = $('#addUser');
+  if (add) add.onclick = () => openUserForm();
+  $$('[data-edituser]').forEach(b => b.onclick = () => openUserForm(Number(b.dataset.edituser)));
+  $$('[data-toggle]').forEach(b => b.onclick = async () => {
+    try {
+      await request('PATCH', '/users/' + b.dataset.toggle, { status: b.dataset.status === 'active' ? 'disabled' : 'active' });
+      toast('已更新'); renderUsers();
+    } catch(e){ toast(e.message, true); }
+  });
+}
+
+/* ---------- 审计日志 ---------- */
 const ACTION_TEXT = {
   student_create: '新增学生', student_update: '修改学生', student_delete: '删除学生', student_import: '批量导入',
   record_create: '录入记录', record_void: '作废记录', item_create: '新增项目', item_update: '修改项目',
   user_create: '新建账号', user_update: '修改账号', term_create: '新增学期', term_activate: '切换学期',
   settings_update: '修改设置', rectify_generate: '生成整改', login: '登录'
 };
-async function renderAudit(){
-  const v = $('#view');
-  v.innerHTML = `<div class="panel"><div class="empty">加载中…</div></div>`;
-  const d = await request('GET', '/audit');
-  const logs = d.logs || [];
-  v.innerHTML = `
-    <div class="page-head"><div><h1>审计日志</h1><p>分值调整、记录作废、账号变更均留痕，最近 200 条 · 时间均为北京时间</p></div></div>
-    <div class="panel"><div class="tbl-wrap"><table class="tbl">
-      <thead><tr><th>时间</th><th>操作人</th><th>操作</th><th>说明</th></tr></thead>
-      <tbody>${logs.map(l => `<tr>
-        <td class="num" style="color:var(--ink3);white-space:nowrap">${fmtDT(l.created_at)}</td>
-        <td>${esc(l.user_name || '')}</td>
-        <td><span class="tag">${ACTION_TEXT[l.action] || esc(l.action)}</span></td>
-        <td style="color:var(--ink2)">${esc(l.detail || '')}</td>
-      </tr>`).join('') || '<tr><td colspan="4"><div class="empty">暂无日志</div></td></tr>'}</tbody>
-    </table></div></div>`;
+const SETTING_LABELS = {
+  class_name: '班级名称', initial_score: '学期初始分', cadre_limit: '班干部月扣分上限',
+  warn_score: '预警分', danger_score: '严重预警分', academic_year: '学年', term_index: '学期'
+};
+function detailText(raw){
+  const s = String(raw == null ? '' : raw);
+  if (s.charAt(0) !== '{') return s;
+  try {
+    const o = JSON.parse(s);
+    const parts = Object.keys(o).map(k => (SETTING_LABELS[k] || k) + ' ' + o[k]);
+    return parts.length ? '改为 ' + parts.join(' · ') : '';
+  } catch(e){ return s; }
 }
+async function renderAudit(){
+  const v = $('#setBody');
+  if (!v) return;
+  v.innerHTML = `<div class="panel"><div class="empty">加载中…</div></div>`;
+  let logs = [];
+  try { const d = await request('GET', '/audit'); logs = d.logs || []; }
+  catch(e){ toast(e.message, true); }
+  const kinds = [...new Set(logs.map(l => l.action))];
+  const bar = `<div class="set-bar"><div class="l audit-tools">
+      <select id="auditKind"><option value="">全部操作</option>${kinds.map(k =>
+        `<option value="${esc(k)}">${esc(ACTION_TEXT[k] || k)}</option>`).join('')}</select>
+      <span>最近 200 条 · 时间均为北京时间</span>
+    </div></div>`;
+  const list = arr => innerWidth <= 720
+    ? (arr.map(l => `<div class="setcard">
+        <div class="sc-row"><div class="sc-time num">${fmtDT(l.created_at).slice(5)}</div>
+          <span class="tag">${ACTION_TEXT[l.action] || esc(l.action)}</span></div>
+        <div class="sc-meta" style="color:var(--ink2);margin-top:2px;word-break:break-word;overflow-wrap:anywhere">${esc(detailText(l.detail))}</div>
+        <div class="sc-meta dim">操作人：${esc(l.user_name || '')}</div>
+      </div>`).join('') || '<div class="panel"><div class="empty">暂无日志</div></div>')
+    : `<div class="panel"><div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>时间</th><th>操作人</th><th>操作</th><th>说明</th></tr></thead>
+        <tbody>${arr.map(l => `<tr>
+          <td class="num" style="color:var(--ink3);white-space:nowrap">${fmtDT(l.created_at)}</td>
+          <td>${esc(l.user_name || '')}</td>
+          <td><span class="tag">${ACTION_TEXT[l.action] || esc(l.action)}</span></td>
+          <td style="color:var(--ink2);word-break:break-word">${esc(detailText(l.detail))}</td>
+        </tr>`).join('') || '<tr><td colspan="4"><div class="empty">暂无日志</div></td></tr>'}</tbody>
+      </table></div></div>`;
+  v.innerHTML = bar + `<div id="auditList"></div>`;
+  const draw = k => { $('#auditList').innerHTML = list(k ? logs.filter(l => l.action === k) : logs); };
+  draw('');
+  $('#auditKind').onchange = e => draw(e.target.value);
+}
+
 /* ===================== 打印基础 ===================== */
 function printDateTime(){
   const d = new Date(), p = n => String(n).padStart(2, '0');
